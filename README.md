@@ -17,7 +17,8 @@ I started it as a way to learn the Rust coding language, while also building a t
 - Lists every block in your install, split by large and small grid and by the game's own menu categories, with search.
 - Places blocks in a 3D view using the real models and textures, with the rotation controls the game uses.
 - Builds in bulk: drag out lines, floors and walls (hold Shift for floors, Ctrl for walls).
-- Paints blocks with the game's color picker and lets you pick an armor skin.
+- Paints blocks with the game's color picker and lets you pick an armor skin, which shows on the blocks in the 3D view, imported ships included.
+- Has an endless floor grid that follows the camera, so large ships never run off the edge.
 - Fades armor and other structure blocks so you can see the working parts inside a hull.
 - Draws conveyor lines for ammo, hydrogen, ice, oxygen, components and ore through the real conveyor ports, flags blocks with no supply, and lets you click a block to see only its lines.
 - Undo and redo.
@@ -28,8 +29,7 @@ I started it as a way to learn the Rust coding language, while also building a t
 
 - Space Engineers 2. I am still working out the file format and exporting/importing, so nothing is built for it.
     - You are able to Export as Space Engineers .SBC file and SE2 will import it anyway, so wasn't priority at the time.
-- Paint colors the whole surface of a block. The game masks parts of some models, and I haven't worked out where the mask is yet.
-- Skins are chosen and saved but not drawn in the viewport.
+- Paint colors the whole surface of a block, skinned or not. The game masks parts of some models, and I haven't worked out where the mask is yet.
 - Only the main grid of an imported blueprint is loaded. Subgrids are left out.
 - I haven't tested an exported station in the game yet.
 
@@ -39,6 +39,10 @@ I started it as a way to learn the Rust coding language, while also building a t
 - Adding a mirror mode for building
 - Including popular modded items or adding modded items in general
 - Optimizations
+
+## Download
+
+Installers for the latest version are on the [Releases page](https://github.com/PhonicSpider/SE-Grid-Builder/releases). The installed app checks for updates when it starts. The sections below are for running it from the source code.
 
 ## Requirements
 
