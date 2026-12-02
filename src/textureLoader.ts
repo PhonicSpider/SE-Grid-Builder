@@ -37,7 +37,10 @@ async function fetchTexture(path: string): Promise<THREE.Texture | null> {
         ? developmentSource(path, TEXTURE_SIZE)
         : invoke<ArrayBuffer>("load_block_texture", { texturePath: path, maxSize: TEXTURE_SIZE }),
     );
-    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    // The alpha channel of these textures holds other data (see `load_texture_png`
+    // in se1.rs), not transparency. "none" keeps the colors as stored; otherwise
+    // the browser multiplies each color by its alpha and many textures go near black.
+    const image = await createImageBitmap(new Blob([bytes], { type: "image/png" }), { premultiplyAlpha: "none" });
     const texture = new THREE.Texture(image);
     texture.colorSpace = THREE.SRGBColorSpace;
     texture.wrapS = THREE.RepeatWrapping; // some models tile their texture

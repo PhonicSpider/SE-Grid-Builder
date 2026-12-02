@@ -22,6 +22,7 @@ function block(size: [number, number, number], cubeSize = "Large", offset: [numb
     model_offset: offset,
     cube_topology: null,
     side_models: [],
+    gas: null,
   };
 }
 

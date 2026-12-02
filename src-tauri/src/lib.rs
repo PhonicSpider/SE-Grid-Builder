@@ -8,6 +8,7 @@
 mod armor;
 mod blueprint;
 mod blueprint_import;
+mod conveyor;
 mod mwm;
 mod se1;
 mod settings;
@@ -109,6 +110,18 @@ async fn load_block_model(model_path: String, detail: usize) -> Result<tauri::ip
     Ok(tauri::ipc::Response::new(bytes))
 }
 
+/// Returns a block's conveyor ports, read from the markers in its model.
+/// See `conveyor.rs` for how the markers are turned into ports.
+#[tauri::command]
+async fn load_block_ports(
+    model_path: String,
+    size: [i32; 3],
+    cube_size: String,
+    model_offset: [f32; 3],
+) -> Result<Vec<conveyor::Port>, String> {
+    run_in_background(move || conveyor::load_ports(&install()?, &model_path, size, &cube_size, model_offset)).await
+}
+
 /// Returns a block texture as PNG bytes, decoded from the game's own `.dds` file
 /// and shrunk to at most `max_size` pixels wide. `se1::load_texture_png` refuses
 /// any path outside the game's Content folder.
@@ -165,6 +178,7 @@ pub fn run() {
             load_se1_catalog,
             load_block_icon,
             load_block_model,
+            load_block_ports,
             load_armor_model,
             load_block_texture,
             export_se1_blueprint,

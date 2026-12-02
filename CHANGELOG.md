@@ -2,6 +2,16 @@
 
 Newest version first. One line per change, starting with Added, Adjusted or Fixed.
 
+## ChangeLog V1.0.3
+- Added conveyor lines for ammo, hydrogen, ice, oxygen, components and ore that follow each block's real conveyor ports
+- Added a shaped marker on every block a line reaches, with sorter arrows showing which way items move
+- Added a red warning ring on blocks that need something and have no supply connected
+- Added an Inspect tool (key 4) that shows only the lines reaching the block you click
+- Added a "Small conveyors carry everything" switch for mods; with it off, ammo and component lines are dashed past a small port
+- Added an endless floor grid that follows the camera and fades out with distance
+- Added armor skins to the 3D view, so skinned blocks (imported or placed) show the skin's textures
+- Fixed block textures coming out too dark because the browser dimmed them by their alpha channel
+
 ## ChangeLog V1.0.2
 - Adjusted the block list to follow the order of the game's own block menu, in every category
 - Added groups to blocks, so a block and its shapes (slopes, corners) share one tile like in the game

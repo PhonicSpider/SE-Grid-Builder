@@ -11,12 +11,16 @@ import { sortLikeTheGame } from "./blockOrder";
 import { loadGameIcon } from "./blockIcons";
 import type { BlockInfo, Se1Catalog } from "./catalog";
 import { hexToPaint, paintToHex } from "./color";
+import { KIND_COLORS } from "./conveyor/layout";
+import { KINDS } from "./conveyor/roles";
+import { readSmallCarriesAll, saveSmallCarriesAll } from "./conveyor/settings";
 import { DEFAULT_PALETTE } from "./defaultPalette";
 import type { EditMode, EditorState } from "./editorState";
 import { exportSe1Blueprint } from "./exporter";
 import { applyImport, describeImport, readBlueprintText } from "./importer";
 import { createIcon } from "./icons";
 import { rotatePitch, rotateRoll, rotateYaw } from "./orientation";
+import { isTypingTarget } from "./shortcuts";
 import { setUpSidebarResizer } from "./sidebar";
 import type { GridSize, Ship } from "./ship";
 import { VIEW_GROUPS } from "./viewGroups";
@@ -94,6 +98,26 @@ export function setUpInterface(catalog: Se1Catalog, ship: Ship, state: EditorSta
     row.append(name, slider, value);
     fadeRows.append(row);
   }
+  // One switch per kind of conveyor line, each with its line's color.
+  const kindRows = requireElement<HTMLElement>("kind-rows");
+  for (const kind of KINDS) {
+    const row = document.createElement("label");
+    row.className = "checkbox-row";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.addEventListener("change", () => viewport.setKindShown(kind, box.checked));
+    const swatch = document.createElement("span");
+    swatch.className = "line-swatch";
+    swatch.style.background = KIND_COLORS[kind];
+    row.append(box, swatch, kind[0].toUpperCase() + kind.slice(1));
+    kindRows.append(row);
+  }
+  const smallCarriesAllBox = requireElement<HTMLInputElement>("small-carries-all");
+  smallCarriesAllBox.checked = readSmallCarriesAll();
+  smallCarriesAllBox.addEventListener("change", () => {
+    saveSmallCarriesAll(smallCarriesAllBox.checked);
+    viewport.setSmallCarriesAll(smallCarriesAllBox.checked);
+  });
   requireElement<HTMLInputElement>("click-through").addEventListener("change", (event) => {
     const checked = (event.target as HTMLInputElement).checked;
     for (const { group } of VIEW_GROUPS) viewport.setClickThrough(group, checked);
@@ -439,8 +463,7 @@ export function setUpInterface(catalog: Se1Catalog, ship: Ship, state: EditorSta
 
   // Keyboard shortcuts, ignored while typing in a text box.
   window.addEventListener("keydown", (event) => {
-    const target = event.target as HTMLElement;
-    if (target.tagName === "INPUT" || target.tagName === "SELECT") return;
+    if (isTypingTarget(event.target as HTMLInputElement)) return;
 
     const key = event.key.toLowerCase();
     if ((event.ctrlKey || event.metaKey) && key === "z") {
@@ -449,12 +472,15 @@ export function setUpInterface(catalog: Se1Catalog, ship: Ship, state: EditorSta
     } else if (key === "1") setMode("build");
     else if (key === "2") setMode("remove");
     else if (key === "3") setMode("paint");
+    else if (key === "4") setMode("inspect");
     else if (key === "q") rotate(rotateYaw);
     else if (key === "w") rotate(rotatePitch);
     else if (key === "e") rotate(rotateRoll);
     else if (key === "escape") {
       // Escape first cancels a drag in progress; only otherwise does it deselect.
       if (viewport.cancelAreaDrag()) return;
+      // While a block is being inspected, Escape goes back to the line switches.
+      if (viewport.clearInspection()) return;
       state.selectedBlock = null;
       blockGrid.markSelected(null);
       updateSelectionText();

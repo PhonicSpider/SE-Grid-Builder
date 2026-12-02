@@ -34,6 +34,8 @@ export interface BlockInfo {
   cube_topology: string | null;
   /** The side plates of an armor-style block, in the game's order. */
   side_models: string[];
+  /** The gas the block stores or burns ("Hydrogen" or "Oxygen"), or null. */
+  gas: string | null;
 }
 
 /** One armor skin from the game's skin picker. Mirrors the Rust struct `SkinInfo`. */
@@ -42,6 +44,14 @@ export interface SkinInfo {
   display_name: string; // e.g. "Battered"
   icon: string | null;
   dlc: string[]; // DLC packs that own it (empty = free)
+  /** Colour textures the skin swaps in, each for one material of the block models. */
+  textures: SkinTexture[];
+}
+
+/** Mirrors the Rust struct `SkinTexture`. */
+export interface SkinTexture {
+  material: string; // the model's material name, e.g. "SquarePlate"
+  path: string; // the .dds colour texture, loadable with load_block_texture
 }
 
 /** One entry of the game's block menu. Mirrors the Rust struct `CategoryInfo`. */
@@ -123,6 +133,7 @@ function sampleCatalog(): Se1Catalog {
     model_offset: [0, 0, 0],
     cube_topology: null,
     side_models: [],
+    gas: null,
   });
 
   /** Puts sample blocks into a variant group, in the order given (the first is the tile). */
@@ -138,9 +149,9 @@ function sampleCatalog(): Se1Catalog {
     install_path: "(browser preview: sample blocks only)",
     warnings: [],
     skins: [
-      { subtype_id: "Clean_Armor", display_name: "Clean", icon: null, dlc: [] },
-      { subtype_id: "Battered_Armor", display_name: "Battered", icon: null, dlc: [] },
-      { subtype_id: "Golden_Armor", display_name: "Golden", icon: null, dlc: ["DeluxeEdition"] },
+      { subtype_id: "Clean_Armor", display_name: "Clean", icon: null, dlc: [], textures: [] },
+      { subtype_id: "Battered_Armor", display_name: "Battered", icon: null, dlc: [], textures: [] },
+      { subtype_id: "Golden_Armor", display_name: "Golden", icon: null, dlc: ["DeluxeEdition"], textures: [] },
     ],
     categories: [
       { key: ARMOR, display_name: "Armor Blocks", kind: "function" },

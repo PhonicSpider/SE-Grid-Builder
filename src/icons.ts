@@ -52,6 +52,9 @@ const ICONS: Record<string, string> = {
       '<path d="M20 15.5c1.3 1.7 1.8 2.7 1.8 3.6a1.8 1.8 0 0 1-3.6 0c0-.9.5-1.9 1.8-3.6z"/></g>',
   ),
 
+  // Inspect: a magnifying glass.
+  inspect: svg(`<g ${STROKE}><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></g>`),
+
   // Turn: left and right arrows (spin around the vertical axis).
   turn: svg(`<g ${STROKE}><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></g>`),
 

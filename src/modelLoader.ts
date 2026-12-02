@@ -110,6 +110,8 @@ export interface MaterialSlot {
   texture: string;
   /** True for the see-through glass material (the texture is then not used). */
   glass: boolean;
+  /** The material's name in the model (for example "SquarePlate"); skins swap textures by it. "" for glass. */
+  material: string;
 }
 
 /** A ready-to-draw model: the geometry (its groups say which slot each part uses) and the slots. */
@@ -143,19 +145,21 @@ export function buildGeometry(model: DecodedModel): LoadedModel {
   geometry.setIndex(new THREE.BufferAttribute(flipped, 1));
   geometry.computeVertexNormals();
 
-  // One slot per distinct (glass or not, texture); each drawn part points at its slot.
+  // One slot per distinct (glass or not, texture, material name); each drawn part points at its slot.
+  // The material name is part of the key because a skin swaps textures by it.
   const slots: MaterialSlot[] = [];
   const slotNumbers = new Map<string, number>();
   for (const part of model.parts) {
     if (!isBodyPart(part)) continue; // sticker and light-effect parts are not drawn
     const glass = part.technique === "GLASS";
     const texture = glass ? "" : part.colorTexture;
-    const key = `${glass}|${texture}`;
+    const material = glass ? "" : part.material;
+    const key = `${glass}|${texture}|${material}`;
     let slotNumber = slotNumbers.get(key);
     if (slotNumber === undefined) {
       slotNumber = slots.length;
       slotNumbers.set(key, slotNumber);
-      slots.push({ texture, glass });
+      slots.push({ texture, glass, material });
     }
     if (part.indexCount > 0) geometry.addGroup(part.firstIndex, part.indexCount, slotNumber);
   }

@@ -44,10 +44,16 @@ export class Ship {
   private blocksById = new Map<number, PlacedBlock>();
   private blockIdByCell = new Map<string, number>();
   private nextId = 1;
+  private changeNumber = 0;
   // Each undo step is a function that reverses one earlier change.
   private undoSteps: Array<() => void> = [];
   // While a group is open, undo steps collect here instead of in `undoSteps`.
   private openGroup: Array<() => void> | null = null;
+
+  /** Goes up with every change, so slow work can tell whether the ship moved on. */
+  get revision(): number {
+    return this.changeNumber;
+  }
 
   get count(): number {
     return this.blocksById.size;
@@ -157,7 +163,7 @@ export class Ship {
     const step = this.undoSteps.pop();
     if (!step) return false;
     step();
-    this.onChange();
+    this.changed();
     return true;
   }
 
@@ -198,7 +204,7 @@ export class Ship {
   setGridSize(size: GridSize): boolean {
     if (this.count > 0) return false;
     this.gridSize = size;
-    this.onChange();
+    this.changed();
     return true;
   }
 
@@ -206,7 +212,7 @@ export class Ship {
     this.blocksById.clear();
     this.blockIdByCell.clear();
     this.undoSteps = [];
-    this.onChange();
+    this.changed();
   }
 
   /** Remembers how to reverse a change: in the open group, or as its own step. */
@@ -216,7 +222,12 @@ export class Ship {
 
   /** Refreshes the screen, except while a group is open (it refreshes once at the end). */
   private notifyChange(): void {
-    if (!this.openGroup) this.onChange();
+    if (!this.openGroup) this.changed();
+  }
+
+  private changed(): void {
+    this.changeNumber++;
+    this.onChange();
   }
 
   // The two helpers below change the data without recording undo steps.

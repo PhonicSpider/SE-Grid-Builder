@@ -24,6 +24,7 @@ function info(typeId: string, subtype: string, size: [number, number, number] = 
     model_offset: [0, 0, 0],
     cube_topology: null,
     side_models: [],
+    gas: null,
   };
 }
 

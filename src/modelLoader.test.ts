@@ -99,9 +99,15 @@ describe("which parts are drawn", () => {
     const parts = [bodyPart(0, 3, "MESH"), bodyPart(3, 3, "GLASS")];
     const { slots } = buildGeometry(decodeModel(pack([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2, 0, 1, 2], parts)));
     expect(slots).toEqual([
-      { texture: bodyPart(0, 3).colorTexture, glass: false },
-      { texture: "", glass: true },
+      { texture: bodyPart(0, 3).colorTexture, glass: false, material: "PaintedMetal" },
+      { texture: "", glass: true, material: "" },
     ]);
+  });
+
+  it("keeps each slot's material name, so a skin can replace the texture of just that material", () => {
+    const sameTextureOtherMaterial: ModelPart = { ...bodyPart(3, 3), material: "EdgeStraight" };
+    const { slots } = buildGeometry(decodeModel(pack(triangle, [0, 1, 2, 0, 1, 2], [bodyPart(0, 3), sameTextureOtherMaterial])));
+    expect(slots.map((slot) => slot.material)).toEqual(["PaintedMetal", "EdgeStraight"]);
   });
 
   it("parts that share a texture share a slot; a different texture gets its own", () => {

@@ -521,6 +521,18 @@ fn read_dummies(file: &MwmFile) -> Result<Vec<Dummy>, String> {
     Ok(dummies)
 }
 
+/// Every named point of a model (its base file) with its position in meters from
+/// the block's middle. The conveyor reader uses these to find ports.
+pub fn marker_positions(install: &Path, model: &str) -> Result<Vec<(String, [f32; 3])>, String> {
+    let path = se1::resolve_content_file(install, model, "mwm")?;
+    let file = MwmFile::parse(fs::read(&path).map_err(|error| format!("cannot read {model}: {error}"))?)?;
+    // The position is the last row of each point's 4x4 matrix.
+    Ok(read_dummies(&file)?
+        .into_iter()
+        .map(|dummy| (dummy.name, [dummy.matrix[12], dummy.matrix[13], dummy.matrix[14]]))
+        .collect())
+}
+
 /// Turns a sub-part's matrix into a clean placement. The files store a scale in
 /// the axes (0.1 for turret parts) that does not apply to the sub-part's own
 /// geometry, so each axis is rescaled to length 1. Returns None for a broken matrix.

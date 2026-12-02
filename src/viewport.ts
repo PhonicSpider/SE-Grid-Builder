@@ -14,17 +14,27 @@
 //   right drag                 pan the camera
 //   mouse wheel                zoom
 //
+// With the Inspect tool, a left click shows the conveyor lines that reach the
+// clicked block; nothing is edited.
+//
 // One grid cell is one unit in the 3D scene. The cell at position [x, y, z]
 // fills the space from (x, y, z) to (x + 1, y + 1, z + 1).
 
+import { buildGraph } from "./conveyor/graph";
+import { ConveyorOverlay } from "./conveyor/overlay";
+import { loadPorts, toWorldPorts, type WorldPort } from "./conveyor/ports";
+import type { Kind } from "./conveyor/roles";
+import { findRoutes, routesThrough } from "./conveyor/routes";
+import { readSmallCarriesAll } from "./conveyor/settings";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { boundsOfDrag, cellsInLayer, dragAxisFor, fillLayout, IN_PLANE_AXES, type AreaBounds, type AreaShape } from "./areaTools";
 import { BlockMeshes } from "./blockMeshes";
 import { originOnFace, placementMatrix, placementOf } from "./blockPlacement";
-import type { BlockInfo } from "./catalog";
+import type { BlockInfo, SkinInfo } from "./catalog";
 import { loadBlockModel, modelRequestFor, type LoadedModel } from "./modelLoader";
 import type { EditorState } from "./editorState";
+import { FloorGrid } from "./floorGrid";
 import { footprint, type Vector } from "./orientation";
 import type { PaintChange, Ship } from "./ship";
 import type { ViewGroup } from "./viewGroups";
@@ -84,14 +94,27 @@ export class Viewport {
   private pointerDown: { clientX: number; clientY: number; button: number } | null = null;
   private areaDrag: AreaDrag | null = null;
   private pointerUpdateScheduled = false;
+  private conveyors: ConveyorOverlay;
+  private floorGrid = new FloorGrid();
+  /** The conveyor lines switched on in the view bar. */
+  private kindsShown = new Set<Kind>();
+  /** For mods that let every item through small conveyors. Remembered between runs. */
+  private smallCarriesAll = readSmallCarriesAll();
+  /** The block clicked with the Inspect tool, if any. */
+  private inspectedBlockId: number | null = null;
+  private drawnRevision = -1;
+  /** Counts redraws of the conveyor overlay, so a slow one that is out of date is dropped. */
+  private conveyorRequest = 0;
 
   constructor(
     private container: HTMLElement,
     private ship: Ship,
     private state: EditorState,
+    skins: SkinInfo[] = [],
   ) {
     this.scene.background = new THREE.Color(0x14161c);
-    this.blocks = new BlockMeshes(this.scene);
+    this.blocks = new BlockMeshes(this.scene, skins);
+    this.conveyors = new ConveyorOverlay(this.scene);
 
     this.camera = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
     this.camera.position.set(9, 8, 14);
@@ -109,9 +132,8 @@ export class Viewport {
     sunlight.position.set(6, 12, 8);
     this.scene.add(sunlight);
 
-    // Floor grid; its lines sit exactly on cell boundaries.
-    const floorGrid = new THREE.GridHelper(60, 60, 0x4b5365, 0x2a2f3b);
-    this.scene.add(floorGrid);
+    // Floor grid; its lines sit exactly on cell boundaries and it has no edge.
+    this.scene.add(this.floorGrid.mesh);
 
     // The ghost previews where the next block would go (green) or why it cannot (red).
     this.ghostMaterial = new THREE.MeshBasicMaterial({ color: 0x3ddc84, transparent: true, opacity: 0.45 });
@@ -150,8 +172,91 @@ export class Viewport {
   /** Redraws everything that depends on the ship or the current selection. */
   refresh(): void {
     this.blocks.sync(this.ship.list());
+    // Forget the inspected block when the tool is put away or the block is gone.
+    if (
+      this.inspectedBlockId !== null &&
+      (this.state.mode !== "inspect" || !this.ship.list().some((block) => block.id === this.inspectedBlockId))
+    ) {
+      this.inspectedBlockId = null;
+      this.drawnRevision = -1;
+    }
+    void this.updateConveyors();
     this.updateHover();
     this.updateGhost();
+  }
+
+  /** Turns the conveyor lines of one kind on or off. */
+  setKindShown(kind: Kind, shown: boolean): void {
+    if (shown) this.kindsShown.add(kind);
+    else this.kindsShown.delete(kind);
+    this.drawnRevision = -1;
+    void this.updateConveyors();
+  }
+
+  setSmallCarriesAll(carriesAll: boolean): void {
+    this.smallCarriesAll = carriesAll;
+    this.drawnRevision = -1;
+    void this.updateConveyors();
+  }
+
+  /** Goes back from one inspected block to the switches. False if nothing was being inspected. */
+  clearInspection(): boolean {
+    if (this.inspectedBlockId === null) return false;
+    this.inspect(null);
+    return true;
+  }
+
+  private inspect(blockId: number | null): void {
+    this.inspectedBlockId = blockId;
+    this.drawnRevision = -1;
+    void this.updateConveyors();
+  }
+
+  /** Redraws the conveyor lines, but only when the ship or the switches have changed. */
+  private async updateConveyors(): Promise<void> {
+    const revision = this.ship.revision;
+    if (revision === this.drawnRevision) return;
+    this.drawnRevision = revision;
+    const request = ++this.conveyorRequest;
+
+    // Nothing switched on or inspected: draw nothing and do no work.
+    const inspected = this.inspectedBlockId;
+    if (this.kindsShown.size === 0 && inspected === null) {
+      this.conveyors.clear();
+      return;
+    }
+
+    const blocks = this.ship.list();
+    let skipped = 0;
+    const perBlock = await Promise.all(
+      blocks.map(async (block): Promise<WorldPort[]> => {
+        try {
+          return toWorldPorts(block, await loadPorts(block.info));
+        } catch (error) {
+          console.warn(`ports failed (${block.info.subtype_id}):`, error);
+          skipped++;
+          return []; // the other blocks still show
+        }
+      }),
+    );
+    // The ship or the switches may have changed while the models were loading.
+    if (request !== this.conveyorRequest || revision !== this.ship.revision) return;
+
+    const ports = perBlock.flat();
+    const graph = buildGraph(ports);
+    const options = { smallCarriesAll: this.smallCarriesAll };
+    // An inspected block takes the place of the switches until it is let go.
+    const routes =
+      inspected !== null
+        ? routesThrough(inspected, graph, blocks, options)
+        : new Map([...this.kindsShown].map((kind) => [kind, findRoutes(kind, graph, blocks, options)]));
+    this.conveyors.showRoutes(routes, blocks, ports);
+    if (inspected !== null && routes.size === 0) this.onMessage("No conveyor lines reach this block");
+
+    if (skipped > 0) {
+      const what = skipped === 1 ? "1 block was" : `${skipped} blocks were`;
+      this.onMessage(`${what} left out of the conveyor view: the model could not be read`);
+    }
   }
 
   /**
@@ -411,6 +516,11 @@ export class Viewport {
   }
 
   private handleClick(button: number, pick: PickResult): void {
+    if (this.state.mode === "inspect") {
+      // Only left clicks count, and clicking empty space lets go. Nothing is edited.
+      if (button === 0) this.inspect(pick.blockId);
+      return;
+    }
     if (button === 2) {
       if (pick.blockId !== null) this.ship.remove(pick.blockId);
       return;
@@ -456,6 +566,7 @@ export class Viewport {
   private beginAreaDrag(event: PointerEvent): void {
     // The view bar sits inside the container too; clicks on it are not clicks on the ship.
     if (event.target !== this.renderer.domElement) return;
+    if (this.state.mode === "inspect") return; // the Inspect tool edits nothing
     // Shift makes a floor, Ctrl makes a wall (Shift wins if both are held).
     if ((!event.shiftKey && !event.ctrlKey) || (event.button !== 0 && event.button !== 2)) return;
     const shape: AreaShape = event.shiftKey ? "floor" : "wall";
@@ -662,6 +773,7 @@ export class Viewport {
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     this.controls.update();
+    this.floorGrid.update(this.camera, this.controls.target);
     this.renderer.render(this.scene, this.camera);
   };
 }

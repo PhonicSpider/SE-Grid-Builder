@@ -21,6 +21,7 @@ function block(overrides: Partial<BlockInfo>): BlockInfo {
     model_offset: [0, 0, 0],
     cube_topology: null,
     side_models: [],
+    gas: null,
     ...overrides,
   };
 }

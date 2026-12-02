@@ -53,7 +53,7 @@ async function start(screen: LoadingScreen): Promise<void> {
 
     const ship = new Ship();
     const state = createEditorState();
-    const viewport = new Viewport(viewportContainer, ship, state);
+    const viewport = new Viewport(viewportContainer, ship, state, catalog.skins);
     setUpInterface(catalog, ship, state, viewport);
     await screen.finish();
     setUpTutorial();

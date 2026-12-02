@@ -231,6 +231,18 @@ struct RawBlock {
     /// Armor-style blocks have no single model; they are built from side plates.
     #[serde(rename = "CubeDefinition", default)]
     cube_definition: Option<RawCubeDefinition>,
+    /// The gas a tank stores: `<StoredGasId><SubtypeId>Hydrogen</SubtypeId>`.
+    #[serde(rename = "StoredGasId", default)]
+    stored_gas_id: Option<RawIdentifier>,
+    /// The gas a thruster or engine burns, inside `<FuelConverter><FuelId>`.
+    #[serde(rename = "FuelConverter", default)]
+    fuel_converter: Option<RawFuelConverter>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawFuelConverter {
+    #[serde(rename = "FuelId", default)]
+    fuel_id: Option<RawIdentifier>,
 }
 
 /// `ModelOffset` appears in the same two forms as `Size`, but with decimals.
@@ -475,7 +487,10 @@ struct RawItemIds {
 ///     <Id Type="AssetModifierDefinition" Subtype="Battered_Armor" />
 ///     <Icon>Textures\GUI\Icons\Skins\Armor\Battered.dds</Icon>
 ///     <DLC>StylePack</DLC>          (optional, may repeat)
-///     <Textures> ... </Textures>    (ignored)
+///     <Textures>
+///       <Texture Location="SquarePlate" Type="ColorMetal" Filepath="Textures\...dds" />
+///       ...                         (`Location` is a material name from the block models)
+///     </Textures>
 #[derive(Debug, Deserialize)]
 struct SkinsFile {
     #[serde(rename = "AssetModifiers", default)]
@@ -496,6 +511,25 @@ struct RawModifier {
     icon: Option<String>,
     #[serde(rename = "DLC", default)]
     dlc: Vec<String>,
+    #[serde(rename = "Textures", default)]
+    textures: Option<RawTextures>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RawTextures {
+    #[serde(rename = "Texture", default)]
+    items: Vec<RawTexture>,
+}
+
+/// One `<Texture>` line. The attributes are read by their names (`@Location` ...).
+#[derive(Debug, Deserialize)]
+struct RawTexture {
+    #[serde(rename = "@Location", default)]
+    location: String,
+    #[serde(rename = "@Type", default)]
+    kind: String,
+    #[serde(rename = "@Filepath", default)]
+    path: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -570,6 +604,9 @@ pub struct BlockInfo {
     pub cube_topology: Option<String>,
     /// The side plates of an armor-style block, in the game's order.
     pub side_models: Vec<String>,
+    /// The gas the block stores or burns ("Hydrogen" or "Oxygen"), if its
+    /// definition names one. The conveyor lines use it.
+    pub gas: Option<String>,
 }
 
 /// One armor skin from the game's skin picker.
@@ -583,6 +620,18 @@ pub struct SkinInfo {
     pub icon: Option<String>,
     /// DLC packs that own this skin (empty for free skins).
     pub dlc: Vec<String>,
+    /// The colour textures this skin swaps in, each for one material of the block models.
+    pub textures: Vec<SkinTexture>,
+}
+
+/// One texture a skin swaps in: wherever a model uses the material called
+/// `material`, the picture at `path` is drawn instead.
+#[derive(Debug, Clone, Serialize)]
+pub struct SkinTexture {
+    /// The material name as written in the block model, for example `SquarePlate`.
+    pub material: String,
+    /// The `.dds` colour texture, loadable with `load_block_texture`.
+    pub path: String,
 }
 
 /// Everything the front-end needs about the player's SE1 install.
@@ -719,6 +768,12 @@ fn skin_display_name(subtype: &str) -> String {
 fn load_skins(install: &Path) -> Result<Vec<SkinInfo>, String> {
     let path = install.join("Content").join("Data").join("AssetModifiers").join("ArmorModifiers.sbc");
     let text = fs::read_to_string(&path).map_err(|error| format!("ArmorModifiers.sbc: {error}"))?;
+    parse_skins(&text)
+}
+
+/// Turns the text of `ArmorModifiers.sbc` into skins. Only the `ColorMetal`
+/// textures are kept (the picture the viewer draws); the others hold lighting data.
+fn parse_skins(text: &str) -> Result<Vec<SkinInfo>, String> {
     let parsed = quick_xml::de::from_str::<SkinsFile>(text.trim_start_matches('\u{feff}'))
         .map_err(|error| format!("ArmorModifiers.sbc: {error}"))?;
 
@@ -727,11 +782,20 @@ fn load_skins(install: &Path) -> Result<Vec<SkinInfo>, String> {
         if raw.id.subtype == "TestArmor" {
             continue;
         }
+        let textures = raw
+            .textures
+            .map(|textures| textures.items)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|texture| texture.kind == "ColorMetal" && !texture.path.is_empty())
+            .map(|texture| SkinTexture { material: texture.location, path: texture.path })
+            .collect();
         skins.push(SkinInfo {
             display_name: skin_display_name(&raw.id.subtype),
             subtype_id: raw.id.subtype,
             icon: raw.icon,
             dlc: raw.dlc,
+            textures,
         });
     }
     Ok(skins)
@@ -850,7 +914,14 @@ pub fn load_catalog_with_progress(
 
             let group_membership = variant_groups.get(&subtype_id).cloned();
 
+            // A tank names its gas one way, a thruster or engine another.
+            let gas = raw
+                .stored_gas_id
+                .or_else(|| raw.fuel_converter.and_then(|converter| converter.fuel_id))
+                .and_then(|gas_id| gas_id.subtype_id);
+
             blocks.push(BlockInfo {
+                gas,
                 type_id,
                 subtype_id,
                 display_name: readable_name,
@@ -1099,6 +1170,17 @@ mod tests {
     }
 
     #[test]
+    fn hydrogen_blocks_say_which_gas_they_hold_or_burn() {
+        let install = find_install().expect("not found");
+        let catalog = load_catalog(&install).expect("load failed");
+        let find = |name: &str| catalog.blocks.iter().find(|block| block.subtype_id == name).expect("missing block");
+        // An empty subtype is the game's first large oxygen tank.
+        assert_eq!(find("LargeHydrogenTank").gas.as_deref(), Some("Hydrogen"));
+        assert_eq!(find("LargeBlockLargeHydrogenThrust").gas.as_deref(), Some("Hydrogen"));
+        assert_eq!(find("LargeBlockArmorBlock").gas, None);
+    }
+
+    #[test]
     fn loading_reports_progress_that_ends_on_the_real_block_count() {
         let install = find_install().expect("not found");
         let mut reports = Vec::new();
@@ -1295,6 +1377,34 @@ mod tests {
     }
 
     #[test]
+    fn skins_keep_only_their_colour_textures_by_material_name() {
+        let text = r#"<?xml version="1.0"?>
+<Definitions><AssetModifiers>
+  <AssetModifier>
+    <Id Type="AssetModifierDefinition" Subtype="TestArmor" />
+    <Textures><Texture Location="SquarePlate" Type="ColorMetal" Filepath="Textures\test_cm.dds"/></Textures>
+  </AssetModifier>
+  <AssetModifier>
+    <Id Type="AssetModifierDefinition" Subtype="Battered_Armor" />
+    <Icon>Textures\icon.dds</Icon>
+    <Textures>
+      <Texture Location="SquarePlate" Type="ColorMetal" Filepath="Textures\plate_cm.dds"/>
+      <Texture Location="SquarePlate" Type="NormalGloss" Filepath="Textures\plate_ng.dds"/>
+      <Texture Location="EdgeStraight" Type="ColorMetal" Filepath="Textures\edges_cm.dds"/>
+    </Textures>
+  </AssetModifier>
+</AssetModifiers></Definitions>"#;
+
+        let skins = parse_skins(text).expect("skins should parse");
+
+        assert_eq!(skins.len(), 1, "TestArmor is left out");
+        let battered = &skins[0];
+        assert_eq!(battered.subtype_id, "Battered_Armor");
+        let textures: Vec<(&str, &str)> = battered.textures.iter().map(|texture| (texture.material.as_str(), texture.path.as_str())).collect();
+        assert_eq!(textures, vec![("SquarePlate", "Textures\\plate_cm.dds"), ("EdgeStraight", "Textures\\edges_cm.dds")]);
+    }
+
+    #[test]
     fn loads_the_armor_skins_and_their_icons() {
         let install = find_install().expect("not found");
         let catalog = load_catalog(&install).expect("catalog failed");
@@ -1307,6 +1417,7 @@ mod tests {
 
         let battered = catalog.skins.iter().find(|skin| skin.subtype_id == "Battered_Armor").expect("Battered missing");
         assert!(battered.dlc.is_empty(), "Battered is a free skin");
+        assert!(!battered.textures.is_empty(), "Battered should swap in some textures");
         let camouflage = catalog.skins.iter().find(|skin| skin.subtype_id == "DigitalCamouflage_Armor").unwrap();
         assert_eq!(camouflage.dlc, vec!["StylePack".to_string()]);
 

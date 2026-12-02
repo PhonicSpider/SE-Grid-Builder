@@ -23,10 +23,29 @@ function block(size: [number, number, number], cubeSize = "Large"): BlockInfo {
     model_offset: [0, 0, 0],
     cube_topology: null,
     side_models: [],
+    gas: null,
   };
 }
 
 describe("ship", () => {
+  it("counts every change", () => {
+    const ship = new Ship();
+    const seen = [ship.revision];
+    const placed = ship.place(block([1, 1, 1]), [0, 0, 0], DEFAULT_ORIENTATION, DEFAULT_PAINT)!;
+    seen.push(ship.revision);
+    ship.remove(placed.id);
+    seen.push(ship.revision);
+    ship.undo();
+    seen.push(ship.revision);
+    ship.replaceAll("Large", []);
+    seen.push(ship.revision);
+    ship.setGridSize("Small");
+    seen.push(ship.revision);
+    ship.clear();
+    seen.push(ship.revision);
+    expect(new Set(seen).size).toBe(seen.length);
+  });
+
   it("rejects overlapping blocks, including multi-cell ones", () => {
     const ship = new Ship();
     expect(ship.place(block([2, 2, 2]), [0, 0, 0], DEFAULT_ORIENTATION, DEFAULT_PAINT)).not.toBeNull();

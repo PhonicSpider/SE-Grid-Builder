@@ -392,6 +392,21 @@ button:disabled {
   margin-bottom: 0;
 }
 
+#view-bar #kind-rows {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* The little color bar naming a conveyor line's color. */
+#view-bar .line-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 4px;
+  border-radius: 2px;
+}
+
 #view-bar .fade-row input[type="range"] {
   flex: none;
   width: 160px;

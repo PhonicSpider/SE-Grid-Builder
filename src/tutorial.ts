@@ -44,7 +44,7 @@ const STEPS: TutorialStep[] = [
   {
     target: "#view-bar",
     title: "View controls",
-    text: "Fade groups of blocks, like armor, so you can see the working parts inside a hull. Click through faded blocks lets you place things behind them.",
+    text: "Fade groups of blocks, like armor, so you can see the working parts inside a hull. Click through faded blocks lets you place things behind them. The Lines boxes draw the conveyor paths for ammo, gases, ice, ore and components; a red ring marks a block with no supply, and the Inspect tool (4) shows one block's lines.",
   },
   {
     target: "#keybinds",

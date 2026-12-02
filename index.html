@@ -49,6 +49,9 @@
               data-tooltip="Remove (2): delete blocks. Right click also removes." aria-label="Remove"></button>
             <button type="button" class="icon-button" data-mode="paint" data-icon="paint"
               data-tooltip="Paint (3): recolor blocks" aria-label="Paint"></button>
+            <button type="button" class="icon-button" data-mode="inspect" data-icon="inspect"
+              data-tooltip="Inspect (4): click a block to see only the conveyor lines that reach it"
+              aria-label="Inspect"></button>
           </div>
           <!-- Between the mode buttons and the rotate buttons. -->
           <button type="button" class="icon-button" id="import-button" data-icon="import"
@@ -130,6 +133,15 @@
           <input id="click-through" type="checkbox" />
           Click through faded blocks
         </label>
+        <!-- Conveyor line switches; ui.ts fills this in. -->
+        <div id="kind-rows" role="group" aria-label="Conveyor lines">
+          <span>Lines</span>
+        </div>
+        <label class="checkbox-row"
+          data-tooltip="For mods that let every item through small conveyors. Off: ammo and component lines are dashed where only small items get through.">
+          <input id="small-carries-all" type="checkbox" />
+          Small conveyors carry everything
+        </label>
         <button type="button" id="help-button" aria-label="Show the tutorial"
           data-tooltip="Show the tutorial again">?</button>
       </div>
@@ -148,7 +160,7 @@
           <li><span class="keys">Left drag</span><span>Orbit</span></li>
           <li><span class="keys">Right drag</span><span>Pan</span></li>
           <li><span class="keys">Wheel</span><span>Zoom</span></li>
-          <li><span class="keys">1 / 2 / 3</span><span>Build / Remove / Paint</span></li>
+          <li><span class="keys">1 / 2 / 3 / 4</span><span>Build / Remove / Paint / Inspect</span></li>
           <li><span class="keys">Q / W / E</span><span>Turn / Tip / Roll</span></li>
           <li><span class="keys">Ctrl + Z</span><span>Undo</span></li>
           <li><span class="keys">Esc</span><span>Deselect / cancel</span></li>

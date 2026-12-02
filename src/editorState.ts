@@ -4,8 +4,11 @@ import type { BlockInfo } from "./catalog";
 import { DEFAULT_PAINT, type PaintColor } from "./color";
 import { DEFAULT_ORIENTATION, type Orientation } from "./orientation";
 
-/** What a left click does: place a block, delete a block, or repaint a block. */
-export type EditMode = "build" | "remove" | "paint";
+/**
+ * What a left click does: place a block, delete a block, repaint a block, or
+ * show the conveyor lines that reach a block.
+ */
+export type EditMode = "build" | "remove" | "paint" | "inspect";
 
 export interface EditorState {
   mode: EditMode;

@@ -12,11 +12,13 @@
 
 import * as THREE from "three";
 import { placementMatrix, placementOf } from "./blockPlacement";
+import type { SkinInfo } from "./catalog";
 import { DEFAULT_PAINT, paintToHex } from "./color";
 import { loadBlockModel, modelRequestFor, type LoadedModel } from "./modelLoader";
 import { footprint } from "./orientation";
 import type { PlacedBlock } from "./ship";
 import { loadTexture } from "./textureLoader";
+import { skinnedTexture } from "./skins";
 import { fadeStateFor, viewGroupOf, type ViewGroup } from "./viewGroups";
 
 /** Which version of each model to draw: 0 is the most detailed. */
@@ -57,6 +59,8 @@ interface BlockVisual {
   body: THREE.Mesh;
   /** The color the body currently shows, so a repaint is noticed. */
   colorHex: string;
+  /** The skin the body currently shows, so a skin change is noticed too. */
+  skin: string | null;
   /** The loaded model, once it has replaced the placeholder box. */
   model: LoadedModel | null;
 }
@@ -74,6 +78,7 @@ export class BlockMeshes {
   // One material per (group, color), so fading a group only touches that group's materials.
   private solidMaterials = new Map<string, THREE.MeshStandardMaterial>();
   private groupOpacity = new Map<ViewGroup, number>();
+  private skinsById = new Map<string, SkinInfo>();
   /** Groups whose faded blocks are skipped by mouse picking (clicks go through them). */
   private clickThroughGroups = new Set<ViewGroup>();
   private glassMaterial = new THREE.MeshStandardMaterial({
@@ -89,7 +94,12 @@ export class BlockMeshes {
   private highlightBox: THREE.Mesh;
   private highlightMaterial = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.3, depthWrite: false });
 
-  constructor(private scene: THREE.Scene) {
+  /** `skins` are the game's armor skins; a block with one is drawn with the skin's textures. */
+  constructor(
+    private scene: THREE.Scene,
+    skins: SkinInfo[] = [],
+  ) {
+    for (const skin of skins) this.skinsById.set(skin.subtype_id, skin);
     this.highlightBox = new THREE.Mesh(this.unitBox, this.highlightMaterial);
     this.highlightBox.visible = false;
     scene.add(this.highlightBox);
@@ -158,8 +168,9 @@ export class BlockMeshes {
         this.pickListIsStale = true;
       }
       const colorHex = paintToHex(block.color);
-      if (colorHex !== visual.colorHex) {
+      if (colorHex !== visual.colorHex || block.skin !== visual.skin) {
         visual.colorHex = colorHex;
+        visual.skin = block.skin;
         visual.body.material = this.materialsFor(visual);
       }
     }
@@ -216,7 +227,7 @@ export class BlockMeshes {
     body.add(new THREE.LineSegments(this.unitBoxEdges, this.outlineMaterial));
     this.scene.add(body);
 
-    const visual: BlockVisual = { block, group, pick, body, colorHex, model: null };
+    const visual: BlockVisual = { block, group, pick, body, colorHex, skin: block.skin, model: null };
 
     // Swap in the real model when it arrives (if the block is still there by then).
     void loadBlockModel(modelRequestFor(block.info), MODEL_DETAIL).then((model) => {
@@ -245,8 +256,10 @@ export class BlockMeshes {
     const model = visual.model;
     if (!model) return this.solidMaterial(visual.colorHex, visual.group, ""); // the placeholder box
     // One material per slot, in slot order (the geometry's groups point at these).
+    // A skin swaps the texture of the materials it covers.
+    const skin = visual.skin === null ? undefined : this.skinsById.get(visual.skin);
     return model.slots.map((slot) =>
-      slot.glass ? this.glassMaterial : this.solidMaterial(visual.colorHex, visual.group, slot.texture),
+      slot.glass ? this.glassMaterial : this.solidMaterial(visual.colorHex, visual.group, skinnedTexture(slot, skin)),
     );
   }
 

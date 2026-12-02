@@ -19,6 +19,7 @@ I started it as a way to learn the Rust coding language, while also building a t
 - Builds in bulk: drag out lines, floors and walls (hold Shift for floors, Ctrl for walls).
 - Paints blocks with the game's color picker and lets you pick an armor skin.
 - Fades armor and other structure blocks so you can see the working parts inside a hull.
+- Draws conveyor lines for ammo, hydrogen, ice, oxygen, components and ore through the real conveyor ports, flags blocks with no supply, and lets you click a block to see only its lines.
 - Undo and redo.
 - Exports a `.sbc` blueprint straight into the game's local blueprint folder, as either a ship or a station.
 - Imports `.sbc` blueprints. Blocks from mods aren't in the game's block list, so they're skipped.
@@ -33,7 +34,6 @@ I started it as a way to learn the Rust coding language, while also building a t
 - I haven't tested an exported station in the game yet.
 
 ## Planned: 
-- A toggleable overlay showing conveyor and inventory connections
 - Hiding blocks by layer.
 - Adding stats for estimated Power, weight, thrust, lift/G, etc.
 - Adding a mirror mode for building

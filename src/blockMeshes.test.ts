@@ -27,6 +27,7 @@ function info(size: Vector = [1, 1, 1]): BlockInfo {
     model_offset: [0, 0, 0],
     cube_topology: null,
     side_models: [],
+    gas: null,
   };
 }
 
