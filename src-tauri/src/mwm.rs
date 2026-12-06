@@ -194,6 +194,9 @@ pub struct MeshPart {
     pub technique: String,
     /// Path of the colour texture (`ColorMetalTexture`), if the material has one.
     pub color_texture: String,
+    /// Path of the part's extra picture (`AddMapsTexture`), empty if none. The game
+    /// keeps shadowing, glow and, in its fourth channel, "where paint goes" in it.
+    pub add_texture: String,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -271,7 +274,7 @@ impl ModelMesh {
         for part in &self.parts {
             bytes.extend_from_slice(&part.first_index.to_le_bytes());
             bytes.extend_from_slice(&part.index_count.to_le_bytes());
-            for text in [&part.material, &part.technique, &part.color_texture] {
+            for text in [&part.material, &part.technique, &part.color_texture, &part.add_texture] {
                 bytes.extend_from_slice(&(text.len() as u32).to_le_bytes());
                 bytes.extend_from_slice(text.as_bytes());
             }
@@ -336,6 +339,7 @@ fn read_geometry(file: &MwmFile) -> Result<ModelMesh, String> {
         let mut material = String::new();
         let mut technique = String::new();
         let mut color_texture = String::new();
+        let mut add_texture = String::new();
         if has_material {
             material = reader.read_string()?;
 
@@ -343,8 +347,10 @@ fn read_geometry(file: &MwmFile) -> Result<ModelMesh, String> {
             for _ in 0..reader.read_count(MAX_SMALL_COUNT)? {
                 let kind = reader.read_string()?;
                 let path = reader.read_string()?;
-                if kind == "ColorMetalTexture" {
-                    color_texture = path;
+                match kind.as_str() {
+                    "ColorMetalTexture" => color_texture = path,
+                    "AddMapsTexture" => add_texture = path,
+                    _ => {} // other pictures hold surface bumps and shine, not used here
                 }
             }
             // Material settings: (name, value) pairs. We do not use them.
@@ -361,7 +367,7 @@ fn read_geometry(file: &MwmFile) -> Result<ModelMesh, String> {
             }
         }
 
-        parts.push(MeshPart { first_index, index_count: index_count as u32, material, technique, color_texture });
+        parts.push(MeshPart { first_index, index_count: index_count as u32, material, technique, color_texture, add_texture });
     }
 
     Ok(ModelMesh { positions, uvs, indices, parts })
@@ -676,6 +682,8 @@ mod tests {
         assert_eq!(mesh.parts[0].material, "HeavySquarePlate");
         assert_eq!(mesh.parts[0].technique, "MESH");
         assert!(mesh.parts[0].color_texture.ends_with("large_heavy_square_plate_cm.dds"));
+        // The material's second picture holds, among other things, where paint goes.
+        assert!(mesh.parts[0].add_texture.to_lowercase().ends_with("_add.dds"), "got {:?}", mesh.parts[0].add_texture);
 
         // It is a flat plate on the top face of a 2.5 m cube: y is 1.25 everywhere.
         let (low, high) = mesh.bounds();

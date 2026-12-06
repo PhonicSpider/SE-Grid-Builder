@@ -29,7 +29,7 @@ I started it as a way to learn the Rust coding language, while also building a t
 
 - Space Engineers 2. I am still working out the file format and exporting/importing, so nothing is built for it.
     - You are able to Export as Space Engineers .SBC file and SE2 will import it anyway, so wasn't priority at the time.
-- Paint colors the whole surface of a block, skinned or not. The game masks parts of some models, and I haven't worked out where the mask is yet.
+- The 3D view won't look exactly like the game. Paint and metal follow the game's rules, but there are no shadows or glowing parts, and surface bumps and shine aren't drawn.
 - Only the main grid of an imported blueprint is loaded. Subgrids are left out.
 - I haven't tested an exported station in the game yet.
 

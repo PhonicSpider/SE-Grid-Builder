@@ -2,6 +2,12 @@
 
 Newest version first. One line per change, starting with Added, Adjusted or Fixed.
 
+## ChangeLog V1.0.4
+- Fixed paint covering the whole block: it now goes only where the game's paint map says, so battered and other worn skins look like they do in game
+- Fixed metal skins such as Golden being tinted by paint, and added reflections so they look metallic
+- Fixed Sloped Corner Base armor blocks being drawn turned the wrong way
+- Fixed rounded inverted corner armor blocks being drawn turned the wrong way
+
 ## ChangeLog V1.0.3
 - Added conveyor lines for ammo, hydrogen, ice, oxygen, components and ore that follow each block's real conveyor ports
 - Added a shaped marker on every block a line reaches, with sorter arrows showing which way items move

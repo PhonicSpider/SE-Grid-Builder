@@ -622,6 +622,8 @@ pub struct SkinInfo {
     pub dlc: Vec<String>,
     /// The colour textures this skin swaps in, each for one material of the block models.
     pub textures: Vec<SkinTexture>,
+    /// The skin's "where paint goes" pictures (the game's `Extensions` textures), by material.
+    pub paint_masks: Vec<SkinTexture>,
 }
 
 /// One texture a skin swaps in: wherever a model uses the material called
@@ -630,7 +632,7 @@ pub struct SkinInfo {
 pub struct SkinTexture {
     /// The material name as written in the block model, for example `SquarePlate`.
     pub material: String,
-    /// The `.dds` colour texture, loadable with `load_block_texture`.
+    /// The `.dds` texture, loadable with `load_block_texture`.
     pub path: String,
 }
 
@@ -771,8 +773,9 @@ fn load_skins(install: &Path) -> Result<Vec<SkinInfo>, String> {
     parse_skins(&text)
 }
 
-/// Turns the text of `ArmorModifiers.sbc` into skins. Only the `ColorMetal`
-/// textures are kept (the picture the viewer draws); the others hold lighting data.
+/// Turns the text of `ArmorModifiers.sbc` into skins. The `ColorMetal` textures
+/// (the picture the viewer draws) and the `Extensions` textures (where paint goes)
+/// are kept; `NormalGloss` holds surface bumps and shine, which are not drawn.
 fn parse_skins(text: &str) -> Result<Vec<SkinInfo>, String> {
     let parsed = quick_xml::de::from_str::<SkinsFile>(text.trim_start_matches('\u{feff}'))
         .map_err(|error| format!("ArmorModifiers.sbc: {error}"))?;
@@ -782,20 +785,26 @@ fn parse_skins(text: &str) -> Result<Vec<SkinInfo>, String> {
         if raw.id.subtype == "TestArmor" {
             continue;
         }
-        let textures = raw
-            .textures
-            .map(|textures| textures.items)
-            .unwrap_or_default()
-            .into_iter()
-            .filter(|texture| texture.kind == "ColorMetal" && !texture.path.is_empty())
-            .map(|texture| SkinTexture { material: texture.location, path: texture.path })
-            .collect();
+        let mut textures = Vec::new();
+        let mut paint_masks = Vec::new();
+        for texture in raw.textures.map(|textures| textures.items).unwrap_or_default() {
+            if texture.path.is_empty() {
+                continue;
+            }
+            let entry = SkinTexture { material: texture.location, path: texture.path };
+            match texture.kind.as_str() {
+                "ColorMetal" => textures.push(entry),
+                "Extensions" => paint_masks.push(entry),
+                _ => {}
+            }
+        }
         skins.push(SkinInfo {
             display_name: skin_display_name(&raw.id.subtype),
             subtype_id: raw.id.subtype,
             icon: raw.icon,
             dlc: raw.dlc,
             textures,
+            paint_masks,
         });
     }
     Ok(skins)
@@ -1391,6 +1400,7 @@ mod tests {
       <Texture Location="SquarePlate" Type="ColorMetal" Filepath="Textures\plate_cm.dds"/>
       <Texture Location="SquarePlate" Type="NormalGloss" Filepath="Textures\plate_ng.dds"/>
       <Texture Location="EdgeStraight" Type="ColorMetal" Filepath="Textures\edges_cm.dds"/>
+      <Texture Location="SquarePlate" Type="Extensions" Filepath="Textures\plate_add.dds"/>
     </Textures>
   </AssetModifier>
 </AssetModifiers></Definitions>"#;
@@ -1402,6 +1412,8 @@ mod tests {
         assert_eq!(battered.subtype_id, "Battered_Armor");
         let textures: Vec<(&str, &str)> = battered.textures.iter().map(|texture| (texture.material.as_str(), texture.path.as_str())).collect();
         assert_eq!(textures, vec![("SquarePlate", "Textures\\plate_cm.dds"), ("EdgeStraight", "Textures\\edges_cm.dds")]);
+        let masks: Vec<(&str, &str)> = battered.paint_masks.iter().map(|texture| (texture.material.as_str(), texture.path.as_str())).collect();
+        assert_eq!(masks, vec![("SquarePlate", "Textures\\plate_add.dds")], "the Extensions pictures say where paint goes");
     }
 
     #[test]

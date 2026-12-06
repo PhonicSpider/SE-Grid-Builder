@@ -28,6 +28,7 @@ import { findRoutes, routesThrough } from "./conveyor/routes";
 import { readSmallCarriesAll } from "./conveyor/settings";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { createDimEnvironment } from "./environment";
 import { boundsOfDrag, cellsInLayer, dragAxisFor, fillLayout, IN_PLANE_AXES, type AreaBounds, type AreaShape } from "./areaTools";
 import { BlockMeshes } from "./blockMeshes";
 import { originOnFace, placementMatrix, placementOf } from "./blockPlacement";
@@ -122,6 +123,7 @@ export class Viewport {
     this.renderer = new THREE.WebGLRenderer({ antialias: true });
     this.renderer.setPixelRatio(window.devicePixelRatio);
     container.appendChild(this.renderer.domElement);
+    this.blocks.setEnvironment(createDimEnvironment(this.renderer));
 
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.set(2, 1, 0);

@@ -23,7 +23,7 @@
 | Hide by layer | Cut-away that hides a slice of the ship along one axis while building. Reuses the per-block visibility in `BlockMeshes`. Not started. |
 | Connection overlay | Colored symbols per block type (yellow square cargo, blue square assembler, red circle hydrogen thruster, red square hydrogen tank ...) joined by colored lines, drawn on top of the whole ship like Blender's "bones in front", with a toggle. Purpose: spot unconnected conveyors, cargo and weapons before exporting. Needs the user's example and a rule for which blocks connect (conveyor ports in the models' dummies). Not started. |
 | ~~Textures~~ | **Done (2026-11-18)**: models draw with the game's own textures; see [[Textures]]. |
-| Paint mask | The game paints only parts of a texture; here paint tints the whole surface. The mask is not in the `_cm` alpha (that looks like metalness); likely in the `_add` map. See [[Textures]]. |
+| ~~Paint mask~~ | **Done (2026-12-04)**: paint follows the `_add` map and metal follows the `_cm` alpha; see [[Textures]]. Left: shine and bumps (`_ng`), shadowing and glow. |
 | Moving parts | Sub-parts now draw in their **rest pose** (turret barrels, drill heads; see [[Armor Shapes and Sub-parts]]). Left: animation, and stator/piston/hinge *heads* (separate grids). |
 | Faster big ships | Instanced meshes per model, adaptive detail (`MODEL_DETAIL`), pick acceleration, cache eviction. Not measured yet. |
 | Find Steam from the registry | `find_install` only knows Steam's default folders; read the real path from the Windows registry. |
@@ -33,7 +33,7 @@
 | Group variants like the game | The game shows one block per variant group (armor slopes etc. as a row of choices). We list every variant as its own tile. `BlockVariantGroups.sbc` has the groups. |
 | Tile size control | A slider for icon size. |
 | ~~Skins~~ | **Done in code (2026-11-18)**: picker, paint tool and export. Needs a check in game: export a ship with a skin and compare with a block skinned in game. Also compare the picker's order with the game's, and decide whether to hide DLC skins the player does not own. |
-| Show skins in the 3D view | Needs textures; part of the real-model work. |
+| ~~Show skins in the 3D view~~ | **Done (2026-11-27)**. |
 | Mirror and symmetry | Big time saver for ships. Build on `Ship`. |
 | ~~Drag to place lines/planes~~ | **Done (2026-11-18)**: **Shift + drag fills a floor** and **Ctrl + drag fills a wall** (right button clears), one block deep. A wall started on a top face stands on the side facing the camera. Still missing: straight lines, and filling a hollow box. |
 | ~~Real shape in the placement ghost~~ | **Done (2026-11-18)**: the green/red ghost shows the selected block's real model, turned the way it will face, over a faint footprint box. |

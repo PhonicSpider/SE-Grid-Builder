@@ -5,9 +5,9 @@ import { buildGeometry, decodeModel, isBodyPart, modelRequestFor, type ModelPart
 // on `ModelMesh::encode_for_viewer`), so the reader can be tested without the game.
 function pack(positions: number[], indices: number[], parts: ModelPart[]): ArrayBuffer {
   const encoder = new TextEncoder();
-  const texts = parts.flatMap((part) => [part.material, part.technique, part.colorTexture].map((text) => encoder.encode(text)));
+  const texts = parts.flatMap((part) => [part.material, part.technique, part.colorTexture, part.addTexture].map((text) => encoder.encode(text)));
   const vertexCount = positions.length / 3;
-  const size = 40 + positions.length * 4 + vertexCount * 8 + indices.length * 4 + parts.length * 8 + parts.length * 12 + texts.reduce((sum, text) => sum + text.length, 0);
+  const size = 40 + positions.length * 4 + vertexCount * 8 + indices.length * 4 + parts.length * 8 + parts.length * 16 + texts.reduce((sum, text) => sum + text.length, 0);
   const buffer = new ArrayBuffer(size);
   const view = new DataView(buffer);
   let offset = 0;
@@ -36,7 +36,7 @@ function pack(positions: number[], indices: number[], parts: ModelPart[]): Array
   for (const part of parts) {
     write32(part.firstIndex);
     write32(part.indexCount);
-    for (let field = 0; field < 3; field++) {
+    for (let field = 0; field < 4; field++) {
       const text = texts[textIndex++];
       write32(text.length);
       new Uint8Array(buffer, offset, text.length).set(text);
@@ -52,6 +52,7 @@ const bodyPart = (firstIndex: number, indexCount: number, technique = "MESH"): M
   material: "PaintedMetal",
   technique,
   colorTexture: "Textures\\a.dds",
+  addTexture: "Textures\\a_add.dds",
 });
 
 const triangle = [0, 0, 0, 1, 0, 0, 0, 1, 0];
@@ -99,8 +100,8 @@ describe("which parts are drawn", () => {
     const parts = [bodyPart(0, 3, "MESH"), bodyPart(3, 3, "GLASS")];
     const { slots } = buildGeometry(decodeModel(pack([0, 0, 0, 1, 0, 0, 0, 1, 0], [0, 1, 2, 0, 1, 2], parts)));
     expect(slots).toEqual([
-      { texture: bodyPart(0, 3).colorTexture, glass: false, material: "PaintedMetal" },
-      { texture: "", glass: true, material: "" },
+      { texture: bodyPart(0, 3).colorTexture, paintMask: bodyPart(0, 3).addTexture, glass: false, material: "PaintedMetal" },
+      { texture: "", paintMask: "", glass: true, material: "" },
     ]);
   });
 

@@ -46,6 +46,8 @@ export interface SkinInfo {
   dlc: string[]; // DLC packs that own it (empty = free)
   /** Colour textures the skin swaps in, each for one material of the block models. */
   textures: SkinTexture[];
+  /** The skin's "where paint goes" textures, by material. */
+  paint_masks: SkinTexture[];
 }
 
 /** Mirrors the Rust struct `SkinTexture`. */
@@ -149,9 +151,9 @@ function sampleCatalog(): Se1Catalog {
     install_path: "(browser preview: sample blocks only)",
     warnings: [],
     skins: [
-      { subtype_id: "Clean_Armor", display_name: "Clean", icon: null, dlc: [], textures: [] },
-      { subtype_id: "Battered_Armor", display_name: "Battered", icon: null, dlc: [], textures: [] },
-      { subtype_id: "Golden_Armor", display_name: "Golden", icon: null, dlc: ["DeluxeEdition"], textures: [] },
+      { subtype_id: "Clean_Armor", display_name: "Clean", icon: null, dlc: [], textures: [], paint_masks: [] },
+      { subtype_id: "Battered_Armor", display_name: "Battered", icon: null, dlc: [], textures: [], paint_masks: [] },
+      { subtype_id: "Golden_Armor", display_name: "Golden", icon: null, dlc: ["DeluxeEdition"], textures: [], paint_masks: [] },
     ],
     categories: [
       { key: ARMOR, display_name: "Armor Blocks", kind: "function" },

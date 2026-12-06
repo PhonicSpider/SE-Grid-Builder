@@ -13,43 +13,17 @@
 import * as THREE from "three";
 import { placementMatrix, placementOf } from "./blockPlacement";
 import type { SkinInfo } from "./catalog";
-import { DEFAULT_PAINT, paintToHex } from "./color";
+import { usePaintedPicture } from "./blockPaint";
+import { hexToPaint, paintToHex } from "./color";
 import { loadBlockModel, modelRequestFor, type LoadedModel } from "./modelLoader";
 import { footprint } from "./orientation";
 import type { PlacedBlock } from "./ship";
 import { loadTexture } from "./textureLoader";
-import { skinnedTexture } from "./skins";
+import { skinnedPaintMask, skinnedTexture } from "./skins";
 import { fadeStateFor, viewGroupOf, type ViewGroup } from "./viewGroups";
 
 /** Which version of each model to draw: 0 is the most detailed. */
 const MODEL_DETAIL = 0;
-
-/** No paint channel is brightened by more than this, so white paint cannot blow the texture out. */
-const MAX_TINT = 4;
-/**
- * The game's textures are fairly dark on their own (the average pixel is about a
- * third as bright as the default paint grey). This is the brightness of paint
- * that leaves a texture looking about as bright as the old flat grey box did.
- */
-const TEXTURE_REFERENCE_BRIGHTNESS = 0.55;
-const DEFAULT_PAINT_COLOR = new THREE.Color(paintToHex(DEFAULT_PAINT)).multiplyScalar(TEXTURE_REFERENCE_BRIGHTNESS);
-
-/**
- * The multiplier that turns a game texture into the painted block.
- *
- * Default grey paint gives the texture at a natural brightness; other paint
- * colors shift it toward their own color (darker, lighter or tinted). This is
- * an approximation: the game paints only the parts of the texture its color
- * mask marks as paintable, while this tints the whole surface.
- */
-export function paintTint(colorHex: string): THREE.Color {
-  const paint = new THREE.Color(colorHex);
-  return new THREE.Color(
-    Math.min(MAX_TINT, paint.r / DEFAULT_PAINT_COLOR.r),
-    Math.min(MAX_TINT, paint.g / DEFAULT_PAINT_COLOR.g),
-    Math.min(MAX_TINT, paint.b / DEFAULT_PAINT_COLOR.b),
-  );
-}
 
 interface BlockVisual {
   block: PlacedBlock;
@@ -79,6 +53,8 @@ export class BlockMeshes {
   private solidMaterials = new Map<string, THREE.MeshStandardMaterial>();
   private groupOpacity = new Map<ViewGroup, number>();
   private skinsById = new Map<string, SkinInfo>();
+  /** What shiny surfaces reflect; null where there is no graphics card (tests). */
+  private environment: THREE.Texture | null = null;
   /** Groups whose faded blocks are skipped by mouse picking (clicks go through them). */
   private clickThroughGroups = new Set<ViewGroup>();
   private glassMaterial = new THREE.MeshStandardMaterial({
@@ -103,6 +79,11 @@ export class BlockMeshes {
     this.highlightBox = new THREE.Mesh(this.unitBox, this.highlightMaterial);
     this.highlightBox.visible = false;
     scene.add(this.highlightBox);
+  }
+
+  /** Sets what metal surfaces reflect. Call before any block is added. */
+  setEnvironment(environment: THREE.Texture): void {
+    this.environment = environment;
   }
 
   /** The boxes to test mouse clicks against. Each carries `userData.blockId`. */
@@ -220,7 +201,7 @@ export class BlockMeshes {
     // The drawn body starts as a plain colored box with a dark outline.
     const colorHex = paintToHex(block.color);
     const group = viewGroupOf(block.info);
-    const body = new THREE.Mesh(this.unitBox, this.solidMaterial(colorHex, group, ""));
+    const body = new THREE.Mesh(this.unitBox, this.solidMaterial(colorHex, group));
     body.visible = fadeStateFor(this.groupOpacity.get(group) ?? 1).visible;
     body.position.copy(center);
     body.scale.set(width, height, depth);
@@ -254,22 +235,23 @@ export class BlockMeshes {
   /** The material (or materials: solid plus glass) a block should be drawn with. */
   private materialsFor(visual: BlockVisual): THREE.Material | THREE.Material[] {
     const model = visual.model;
-    if (!model) return this.solidMaterial(visual.colorHex, visual.group, ""); // the placeholder box
+    if (!model) return this.solidMaterial(visual.colorHex, visual.group); // the placeholder box
     // One material per slot, in slot order (the geometry's groups point at these).
     // A skin swaps the texture of the materials it covers.
     const skin = visual.skin === null ? undefined : this.skinsById.get(visual.skin);
     return model.slots.map((slot) =>
-      slot.glass ? this.glassMaterial : this.solidMaterial(visual.colorHex, visual.group, skinnedTexture(slot, skin)),
+      slot.glass
+        ? this.glassMaterial
+        : this.solidMaterial(visual.colorHex, visual.group, skinnedTexture(slot, skin), skinnedPaintMask(slot, skin)),
     );
   }
 
   /**
-   * The material for one (group, paint color, texture). With a texture the paint
-   * color tints the picture; the texture arrives later, and until then the plain
-   * color shows.
+   * The material for one (group, paint color, picture, paint mask). The pictures
+   * arrive later; until then the plain paint color shows.
    */
-  private solidMaterial(colorHex: string, group: ViewGroup, texturePath: string): THREE.MeshStandardMaterial {
-    const key = `${group}:${colorHex}:${texturePath}`;
+  private solidMaterial(colorHex: string, group: ViewGroup, texturePath = "", maskPath = ""): THREE.MeshStandardMaterial {
+    const key = `${group}:${colorHex}:${texturePath}:${maskPath}`;
     let material = this.solidMaterials.get(key);
     if (!material) {
       material = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.6, metalness: 0.2 });
@@ -278,11 +260,10 @@ export class BlockMeshes {
 
       if (texturePath) {
         const created = material;
-        void loadTexture(texturePath).then((texture) => {
-          if (!texture) return;
-          created.map = texture;
-          created.color.copy(paintTint(colorHex));
-          created.needsUpdate = true; // the shader changes when a map is added
+        void Promise.all([loadTexture(texturePath), loadTexture(maskPath)]).then(([picture, mask]) => {
+          if (!picture) return;
+          created.envMap = this.environment;
+          usePaintedPicture(created, picture, mask, hexToPaint(colorHex));
         });
       }
     }

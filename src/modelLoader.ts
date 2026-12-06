@@ -27,6 +27,8 @@ export interface ModelPart {
   technique: string;
   /** Path of the part's colour texture (empty if none). */
   colorTexture: string;
+  /** Path of the part's "add maps" texture, which says where paint goes (empty if none). */
+  addTexture: string;
 }
 
 /** A model exactly as Rust sent it. */
@@ -83,7 +85,7 @@ export function decodeModel(buffer: ArrayBuffer): DecodedModel {
     const firstIndex = readNumber();
     const count = readNumber();
     if (firstIndex + count > indexCount) throw new Error("a model part points outside the triangle list");
-    parts.push({ firstIndex, indexCount: count, material: readText(), technique: readText(), colorTexture: readText() });
+    parts.push({ firstIndex, indexCount: count, material: readText(), technique: readText(), colorTexture: readText(), addTexture: readText() });
   }
   return { positions, uvs, indices, parts, boundsMin, boundsMax };
 }
@@ -108,6 +110,8 @@ export function isBodyPart(part: ModelPart): boolean {
 export interface MaterialSlot {
   /** Path of the part's colour texture, or "" for a plain surface. */
   texture: string;
+  /** Path of the texture that says where paint goes, or "" for no paint. */
+  paintMask: string;
   /** True for the see-through glass material (the texture is then not used). */
   glass: boolean;
   /** The material's name in the model (for example "SquarePlate"); skins swap textures by it. "" for glass. */
@@ -153,13 +157,14 @@ export function buildGeometry(model: DecodedModel): LoadedModel {
     if (!isBodyPart(part)) continue; // sticker and light-effect parts are not drawn
     const glass = part.technique === "GLASS";
     const texture = glass ? "" : part.colorTexture;
+    const paintMask = glass ? "" : part.addTexture;
     const material = glass ? "" : part.material;
-    const key = `${glass}|${texture}|${material}`;
+    const key = `${glass}|${texture}|${paintMask}|${material}`;
     let slotNumber = slotNumbers.get(key);
     if (slotNumber === undefined) {
       slotNumber = slots.length;
       slotNumbers.set(key, slotNumber);
-      slots.push({ texture, glass, material });
+      slots.push({ texture, paintMask, glass, material });
     }
     if (part.indexCount > 0) geometry.addGroup(part.firstIndex, part.indexCount, slotNumber);
   }

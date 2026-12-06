@@ -16,3 +16,10 @@ export function skinnedTexture(slot: MaterialSlot, skin: SkinInfo | undefined): 
   const replacement = skin.textures.find((texture) => texture.material === slot.material);
   return replacement ? replacement.path : slot.texture;
 }
+
+/** The "where paint goes" picture to use for a slot: the skin's own, otherwise the slot's. */
+export function skinnedPaintMask(slot: MaterialSlot, skin: SkinInfo | undefined): string {
+  if (slot.glass || !skin) return slot.paintMask;
+  const replacement = skin.paint_masks.find((mask) => mask.material === slot.material);
+  return replacement ? replacement.path : slot.paintMask;
+}

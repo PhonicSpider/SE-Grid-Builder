@@ -20,6 +20,10 @@
 //!      other five (round corners) follow the same turns as the flat corner, since
 //!      their plates are drop-in replacements.
 //!   4. Light, heavy, large and small variants of one topology share their turns.
+//!   5. Checked against real blueprints: neighbouring blocks should mostly meet
+//!      with matching faces. This caught `SlopedCornerBase`, which steps 3 and 4
+//!      had turned wrongly (its three full faces could be swapped unnoticed), and
+//!      the mount points showed the same for the rounded inverted corners.
 //!
 //! The table is data we derived, not game content. A test re-checks it against the
 //! real install: every armor block must assemble into a closed solid.
@@ -78,7 +82,7 @@ const SIDE_ROTATIONS: &[(&str, &[u8])] = &[
     ("InvCorner2Tip", &[0, 1, 21, 8, 10, 0, 5]),
     ("RaisedSlopedCorner", &[2, 0, 1, 12, 6, 10, 18]),
     ("RoundCorner", &[6, 19, 0, 22]),
-    ("RoundInvCorner", &[0, 22, 19, 1, 4, 8, 7]),
+    ("RoundInvCorner", &[7, 17, 21, 6, 2, 14, 0]),
     ("RoundSlope", &[0, 0, 0, 1, 4]),
     ("Slope", &[0, 6, 6, 1, 4]),
     ("Slope2Base", &[0, 1, 6, 4, 8, 10]),
@@ -90,7 +94,7 @@ const SIDE_ROTATIONS: &[(&str, &[u8])] = &[
     ("SlopeTransitionTip", &[0, 0, 0, 0, 4, 21]),
     ("SlopeTransitionTipMirrored", &[2, 2, 0, 0, 6, 23]),
     ("SlopedCorner", &[0, 2, 0, 1, 10, 18]),
-    ("SlopedCornerBase", &[0, 10, 1, 8, 4, 6, 2]),
+    ("SlopedCornerBase", &[19, 22, 17, 21, 9, 10, 16]),
     ("SlopedCornerTip", &[8, 0, 0, 0]),
     ("SquareSlopedCornerBase", &[0, 0, 1, 12, 6, 10, 18]),
     ("SquareSlopedCornerTip", &[0, 0, 22, 22, 1]),
@@ -98,7 +102,7 @@ const SIDE_ROTATIONS: &[(&str, &[u8])] = &[
 ];
 
 /// Blocks whose plates differ from the rest of their topology.
-const BLOCK_ROTATIONS: &[(&str, &[u8])] = &[("LargeRoundArmor_CornerInv", &[0, 22, 19, 1, 4, 8, 7])];
+const BLOCK_ROTATIONS: &[(&str, &[u8])] = &[("LargeRoundArmor_CornerInv", &[7, 17, 21, 6, 2, 14, 0])];
 
 /// The turns for a block's side plates, or None when the shape is not in the table.
 pub fn rotations_for(subtype: &str, topology: &str, side_count: usize) -> Option<&'static [u8]> {
@@ -320,6 +324,105 @@ mod tests {
         println!("checked {checked} armor blocks");
         assert!(checked >= 140, "expected about 147 armor blocks, saw {checked}");
         assert!(problems.is_empty(), "problems:\n{}", problems.join("\n"));
+    }
+
+    /// A block's `BlockOrientation`, as directions on the grid: which way its front
+    /// and its top face.
+    #[derive(Clone, Copy)]
+    struct Facing {
+        forward: [f32; 3],
+        up: [f32; 3],
+    }
+
+    /// Where on one side of its cell a turned block has a flat face. `axis` is the
+    /// grid axis (0 = x) and `side` is -1.0 or 1.0. The side is sampled on a fine
+    /// square pattern, so two neighbours can be compared point by point.
+    fn flat_face(mesh: &ModelMesh, facing: Facing, axis: usize, side: f32) -> Vec<bool> {
+        let Facing { forward, up } = facing;
+        let right = [
+            forward[1] * up[2] - forward[2] * up[1],
+            forward[2] * up[0] - forward[0] * up[2],
+            forward[0] * up[1] - forward[1] * up[0],
+        ];
+        // A model's +x is the block's right, +y its top, and -z its front.
+        let place = |index: u32| -> [f32; 3] {
+            let at = index as usize * 3;
+            let (x, y, z) = (mesh.positions[at], mesh.positions[at + 1], mesh.positions[at + 2]);
+            [0, 1, 2].map(|world| right[world] * x + up[world] * y - forward[world] * z)
+        };
+        let across: Vec<usize> = (0..3).filter(|&other| other != axis).collect();
+        let flat: Vec<[[f32; 2]; 3]> = mesh
+            .indices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .map(|triangle| triangle.map(place))
+            .filter(|corners| corners.iter().all(|corner| (corner[axis] - side * 1.25).abs() < 0.02))
+            .map(|corners| corners.map(|corner| [corner[across[0]], corner[across[1]]]))
+            .collect();
+
+        const STEPS: u8 = 8;
+        let sample = |step: u8| -1.25 + (f32::from(step) + 0.5) * 2.5 / f32::from(STEPS);
+        let mut covered = Vec::new();
+        for first in 0..STEPS {
+            for second in 0..STEPS {
+                // The small offsets keep samples off the diagonal edges of slopes.
+                let point = [sample(first) + 0.0077, sample(second) + 0.0031];
+                covered.push(flat.iter().any(|corners| {
+                    let turns: Vec<f32> = (0..3)
+                        .map(|index| {
+                            let (from, to) = (corners[index], corners[(index + 1) % 3]);
+                            (to[0] - from[0]) * (point[1] - from[1]) - (to[1] - from[1]) * (point[0] - from[0])
+                        })
+                        .collect();
+                    // A sliver with no area must not count as covering anything.
+                    turns.iter().any(|&turn| turn.abs() > 1e-6)
+                        && (turns.iter().all(|&turn| turn >= 0.0) || turns.iter().all(|&turn| turn <= 0.0))
+                }));
+            }
+        }
+        covered
+    }
+
+    /// Three blocks as they sit side by side in a real ship: a 2x1 slope base with a
+    /// sloped corner base on each side. Where they touch, their flat faces must be the
+    /// same shape, or there are steps and holes in the hull.
+    #[test]
+    fn sloped_corner_base_continues_the_slope_beside_it() {
+        let install = se1::find_install().expect("install not found");
+        let catalog = se1::load_catalog(&install).expect("catalog failed");
+        let slope = build(&install, find(&catalog, "LargeBlockArmorSlope2Base")).expect("assemble failed");
+        let corner = build(&install, find(&catalog, "LargeBlockArmorSlopedCornerBase")).expect("assemble failed");
+
+        let backward = Facing { forward: [0.0, 0.0, 1.0], up: [0.0, 1.0, 0.0] };
+        let to_the_right = Facing { forward: [1.0, 0.0, 0.0], up: [0.0, 1.0, 0.0] };
+        // Grid x = 9: corner, x = 10: slope, x = 11: the corner again, turned.
+        assert_eq!(
+            flat_face(&corner, backward, 0, 1.0),
+            flat_face(&slope, backward, 0, -1.0),
+            "the corner at lower x does not meet the slope"
+        );
+        assert_eq!(
+            flat_face(&slope, backward, 0, 1.0),
+            flat_face(&corner, to_the_right, 0, -1.0),
+            "the corner at higher x does not meet the slope"
+        );
+    }
+
+    /// A rounded inverted corner is a cube with one corner rounded away. The game's
+    /// mount points say its left, top and back faces are whole squares.
+    #[test]
+    fn rounded_inverted_corners_have_their_whole_faces_left_top_and_back() {
+        let install = se1::find_install().expect("install not found");
+        let catalog = se1::load_catalog(&install).expect("catalog failed");
+        let unturned = Facing { forward: [0.0, 0.0, -1.0], up: [0.0, 1.0, 0.0] };
+        for subtype in ["LargeBlockArmorRoundCornerInv", "LargeHeavyBlockArmorRoundCornerInv", "LargeRoundArmor_CornerInv"] {
+            let mesh = build(&install, find(&catalog, subtype)).expect("assemble failed");
+            for (name, axis, side) in [("left", 0, -1.0), ("top", 1, 1.0), ("back", 2, 1.0)] {
+                let face = flat_face(&mesh, unturned, axis, side);
+                assert!(face.iter().all(|&covered| covered), "{subtype}: the {name} face is not whole");
+            }
+        }
     }
 
     /// DEVELOPMENT TOOL (ignored): writes the assembled shapes and the game's icons for a

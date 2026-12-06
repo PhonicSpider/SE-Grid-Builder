@@ -12,6 +12,7 @@ How slopes, corners, half blocks, turrets and other multi-piece blocks are drawn
 3. **Cross-check with mount points.** The definition's `MountPoints` say which faces are flat contact faces (Front is -z, Bottom is -y, Right is +x). The corner's answer from step 2 agrees with its mount faces, which confirms both the method and the axis names.
 4. **Round corners.** Five round-corner blocks were ambiguous (three candidates fit equally). They use the same turns as the flat corner, since their plates are drop-in replacements for the flat ones.
 5. **Share by topology.** Light, heavy, large and small variants of one topology share their turns. One block differs (`LargeRoundArmor_CornerInv`) and has its own entry.
+6. **Neighbour check (2026-12-05).** Two shapes were still wrong: `SlopedCornerBase` and the rounded inverted corners (both seen as steps and gaps in imported ships). Across 292 real blueprints, count how often two touching armor blocks meet with the same face shape. `SlopedCornerBase` matched 18 times and failed 3,449; one extra turn made it 3,263 against 204. The rounded inverted corners had their three whole faces opposite to where the mount points put them. Lesson: closed solid plus construction model is not enough when a shape has three alike faces.
 
 The result is a table in `armor.rs` (`SIDE_ROTATIONS`, `BLOCK_ROTATIONS`) that stores, per topology, an index into 24 rotation matrices for each plate in the definition's order.
 
@@ -28,7 +29,7 @@ The result is a table in `armor.rs` (`SIDE_ROTATIONS`, `BLOCK_ROTATIONS`) that s
 ### Known gaps
 - `LargeBlockInteriorWall` (topology `StandaloneBox`) is six thin walls, not a closed solid; it keeps its box.
 - The table is *derived data*. If the game adds a topology, that block stays a box until the search is rerun (the dump tool `dump_plates` in `mwm.rs` tests exports what is needed).
-- Orientation among the five round corners is a best guess.
+- Of the round corners, the inverted ones are now confirmed by their mount points; the outer ones still follow the flat corner (they do cover it correctly).
 
 ## Sub-parts (turret swivel and barrel, drill head, door panels, rotor parts)
 
