@@ -55,18 +55,13 @@ const ICONS: Record<string, string> = {
   // Inspect: a magnifying glass.
   inspect: svg(`<g ${STROKE}><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></g>`),
 
-  // Turn: left and right arrows (spin around the vertical axis).
-  turn: svg(`<g ${STROKE}><path d="M3 12h18"/><path d="M7 8l-4 4 4 4"/><path d="M17 8l4 4-4 4"/></g>`),
-
-  // Tip: up and down arrows (tilt forward and back).
-  tip: svg(`<g ${STROKE}><path d="M12 3v18"/><path d="M7.5 7.5L12 3l4.5 4.5"/><path d="M7.5 16.5L12 21l4.5-4.5"/></g>`),
+  // Clear: an empty dashed square (nothing left on the grid) with a cross in it.
+  clear: svg(
+    `<g ${STROKE}><rect x="3.5" y="3.5" width="17" height="17" rx="2.5" stroke-dasharray="4 3"/>` +
+      '<path d="M9 9l6 6M15 9l-6 6"/></g>',
+  ),
 
   // Import: an arrow dropping into a tray (load a blueprint file).
   import: svg(`<g ${STROKE}><path d="M12 3v11"/><path d="M7.5 9.5L12 14l4.5-4.5"/><path d="M4 15v4.5h16V15"/></g>`),
 
-  // Roll: two curved arrows (roll sideways).
-  roll: svg(
-    `<g ${STROKE}><path d="M3.5 12a8.5 8.5 0 0 1 14.5-6"/><path d="M20.5 3v5h-5"/>` +
-      '<path d="M20.5 12A8.5 8.5 0 0 1 6 18"/><path d="M3.5 21v-5h5"/></g>',
-  ),
 };

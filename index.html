@@ -53,19 +53,15 @@
               data-tooltip="Inspect (4): click a block to see only the conveyor lines that reach it"
               aria-label="Inspect"></button>
           </div>
-          <!-- Between the mode buttons and the rotate buttons. -->
-          <button type="button" class="icon-button" id="import-button" data-icon="import"
-            data-tooltip="Import blueprint…: load a .sbc someone made. Replaces the current ship; Ctrl+Z undoes it."
-            aria-label="Import blueprint"></button>
-          <input id="import-file" type="file" accept=".sbc,.xml" hidden />
+          <!-- Pushed to the right edge: clear, then import. -->
           <div class="segment">
-            <button type="button" class="icon-button" id="rotate-yaw" data-icon="turn"
-              data-tooltip="Turn (Q): spin the block left or right" aria-label="Turn"></button>
-            <button type="button" class="icon-button" id="rotate-pitch" data-icon="tip"
-              data-tooltip="Tip (W): tilt the block forward or back" aria-label="Tip"></button>
-            <button type="button" class="icon-button" id="rotate-roll" data-icon="roll"
-              data-tooltip="Roll (E): roll the block sideways" aria-label="Roll"></button>
+            <button type="button" class="icon-button" id="clear-button" data-icon="clear"
+              data-tooltip="Clear: remove every block. Ctrl+Z undoes it." aria-label="Clear"></button>
+            <button type="button" class="icon-button" id="import-button" data-icon="import"
+              data-tooltip="Import blueprint…: load a .sbc someone made. Replaces the current ship; Ctrl+Z undoes it."
+              aria-label="Import blueprint"></button>
           </div>
+          <input id="import-file" type="file" accept=".sbc,.xml" hidden />
         </div>
         <p id="selection-info" class="hint">No block selected.</p>
         <p id="orientation-info" class="hint"></p>
@@ -113,7 +109,6 @@
         <div class="row">
           <button type="button" id="export-button" class="primary">Export blueprint</button>
           <button type="button" id="undo-button">Undo</button>
-          <button type="button" id="clear-button">Clear</button>
         </div>
         <p id="export-status" class="hint" role="status"></p>
         <button type="button" id="overwrite-button" hidden>Replace the existing blueprint</button>
@@ -161,7 +156,9 @@
           <li><span class="keys">Right drag</span><span>Pan</span></li>
           <li><span class="keys">Wheel</span><span>Zoom</span></li>
           <li><span class="keys">1 / 2 / 3 / 4</span><span>Build / Remove / Paint / Inspect</span></li>
-          <li><span class="keys">Q / W / E</span><span>Turn / Tip / Roll</span></li>
+          <li><span class="keys">Ctrl + A / D</span><span>Turn left / right</span></li>
+          <li><span class="keys">Ctrl + W / S</span><span>Tip forward / back</span></li>
+          <li><span class="keys">Ctrl + Q / E</span><span>Roll left / right</span></li>
           <li><span class="keys">Ctrl + Z</span><span>Undo</span></li>
           <li><span class="keys">Esc</span><span>Deselect / cancel</span></li>
         </ul>

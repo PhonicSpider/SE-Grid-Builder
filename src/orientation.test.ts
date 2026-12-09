@@ -34,6 +34,14 @@ describe("orientation", () => {
     for (let turn = 0; turn < 4; turn++) orientation = rotateYaw(orientation);
     expect(orientation).toEqual(DEFAULT_ORIENTATION);
   });
+
+  // The key bindings in ui.ts rely on which way each function turns the block.
+  // Seen from above, the default front (Forward) is at 12 o'clock.
+  it("turns the front anticlockwise, the top to the back, and the top to the right", () => {
+    expect(rotateYaw(DEFAULT_ORIENTATION).forward).toBe("Left"); // 12 -> 9 o'clock
+    expect(rotatePitch(DEFAULT_ORIENTATION).up).toBe("Backward"); // 6 o'clock
+    expect(rotateRoll(DEFAULT_ORIENTATION).up).toBe("Right"); // 3 o'clock
+  });
 });
 
 // Real data from the game: "SSB Test Ship_2", saved by Space Engineers on 2026-11-18

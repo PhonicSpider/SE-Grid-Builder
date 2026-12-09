@@ -2,6 +2,12 @@
 
 Newest version first. One line per change, starting with Added, Adjusted or Fixed.
 
+## ChangeLog V1.0.5
+- Adjusted block rotation to match the game: hold Ctrl, then A/D turns, W/S tips and Q/E rolls the block
+- Adjusted the tool row: Import moved to the right edge, and the turn, tip and roll buttons were removed
+- Added a Clear button left of Import, in place of the one beside Export
+- Fixed Clear not being undoable: Ctrl+Z now brings the ship back
+
 ## ChangeLog V1.0.4
 - Fixed paint covering the whole block: it now goes only where the game's paint map says, so battered and other worn skins look like they do in game
 - Fixed metal skins such as Golden being tinted by paint, and added reflections so they look metallic

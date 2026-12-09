@@ -245,8 +245,14 @@ export function setUpInterface(catalog: Se1Catalog, ship: Ship, state: EditorSta
     viewport.refresh();
   }
 
-  function rotate(change: typeof rotateYaw): void {
-    state.orientation = change(state.orientation);
+  /** Turns the block being placed one quarter turn; `backwards` goes the other way round. */
+  function rotate(change: typeof rotateYaw, backwards = false): void {
+    // Three quarter turns one way are one quarter turn the other way, so no separate
+    // "undo rotation" functions are needed.
+    const quarterTurns = backwards ? 3 : 1;
+    for (let turn = 0; turn < quarterTurns; turn++) {
+      state.orientation = change(state.orientation);
+    }
     updateSelectionText();
     viewport.refresh();
   }
@@ -457,25 +463,37 @@ export function setUpInterface(catalog: Se1Catalog, ship: Ship, state: EditorSta
   for (const button of document.querySelectorAll<HTMLButtonElement>("#grid-size-row button")) {
     button.addEventListener("click", () => setGridSize(button.dataset.gridSize as GridSize));
   }
-  requireElement("rotate-yaw").addEventListener("click", () => rotate(rotateYaw));
-  requireElement("rotate-pitch").addEventListener("click", () => rotate(rotatePitch));
-  requireElement("rotate-roll").addEventListener("click", () => rotate(rotateRoll));
 
   // Keyboard shortcuts, ignored while typing in a text box.
   window.addEventListener("keydown", (event) => {
     if (isTypingTarget(event.target as HTMLInputElement)) return;
 
     const key = event.key.toLowerCase();
-    if ((event.ctrlKey || event.metaKey) && key === "z") {
+    // Like the game: hold Ctrl, then A/D turn, W/S tip and Q/E roll the block being placed.
+    // The physical key position is used so this works on any keyboard layout.
+    const rotationKeys: Record<string, [typeof rotateYaw, boolean]> = {
+      // The plain functions turn the front to the left, put the top towards the back (6 o'clock)
+      // and put the top to the right (3 o'clock); the "true" keys go the opposite way.
+      // Settled by the player testing in the app: A clockwise from above, W towards 12,
+      // S towards 6, Q towards 9, E towards 3.
+      KeyA: [rotateYaw, true],
+      KeyD: [rotateYaw, false],
+      KeyW: [rotatePitch, true],
+      KeyS: [rotatePitch, false],
+      KeyQ: [rotateRoll, true],
+      KeyE: [rotateRoll, false],
+    };
+    const rotation = event.ctrlKey || event.metaKey ? rotationKeys[event.code] : undefined;
+    if (rotation) {
+      event.preventDefault(); // stop the browser's own Ctrl+A / Ctrl+S / Ctrl+D etc.
+      rotate(rotation[0], rotation[1]);
+    } else if ((event.ctrlKey || event.metaKey) && key === "z") {
       event.preventDefault();
       ship.undo();
     } else if (key === "1") setMode("build");
     else if (key === "2") setMode("remove");
     else if (key === "3") setMode("paint");
     else if (key === "4") setMode("inspect");
-    else if (key === "q") rotate(rotateYaw);
-    else if (key === "w") rotate(rotatePitch);
-    else if (key === "e") rotate(rotateRoll);
     else if (key === "escape") {
       // Escape first cancels a drag in progress; only otherwise does it deselect.
       if (viewport.cancelAreaDrag()) return;

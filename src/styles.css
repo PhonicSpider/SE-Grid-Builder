@@ -190,7 +190,7 @@ button:disabled {
   display: block;
 }
 
-/* Mode buttons on the left, the import button in the middle, rotate buttons on the right.
+/* Mode buttons on the left, the clear and import buttons on the right.
    In a very narrow panel the buttons wrap onto a second line instead of being clipped. */
 #tools-section .row {
   justify-content: space-between;

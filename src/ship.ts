@@ -208,11 +208,15 @@ export class Ship {
     return true;
   }
 
+  /** Removes every block, as one undo step: Ctrl+Z brings the ship back. */
   clear(): void {
-    this.blocksById.clear();
-    this.blockIdByCell.clear();
-    this.undoSteps = [];
-    this.changed();
+    if (this.count === 0) {
+      this.changed(); // nothing to remove, so nothing to remember
+      return;
+    }
+    // Clearing is the same as loading a ship with no blocks, which already
+    // knows how to put the old blocks and grid size back.
+    this.replaceAll(this.gridSize, []);
   }
 
   /** Remembers how to reverse a change: in the open group, or as its own step. */

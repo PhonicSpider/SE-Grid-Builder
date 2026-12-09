@@ -19,7 +19,7 @@ const STEPS: TutorialStep[] = [
   {
     target: "#tools-section",
     title: "Tools",
-    text: "Build, remove and paint modes, the import button for opening a .sbc blueprint, and the turn, tip and roll buttons that rotate the block you are placing.",
+    text: "Build, remove, paint and inspect modes, the clear button that removes every block, and the import button for opening a .sbc blueprint. Hold Ctrl with A/D, W/S or Q/E to rotate the block you are placing.",
   },
   {
     target: "#paint-section",
@@ -34,7 +34,7 @@ const STEPS: TutorialStep[] = [
   {
     target: "#export-section",
     title: "Export",
-    text: "Name your build, choose ship or station, and export it as a blueprint straight into the game's blueprint folder. Undo and Clear live here too.",
+    text: "Name your build, choose ship or station, and export it as a blueprint straight into the game's blueprint folder. Undo lives here too.",
   },
   {
     target: "#viewport",

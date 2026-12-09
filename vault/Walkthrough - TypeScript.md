@@ -14,7 +14,7 @@ A block covers several cells if it is bigger than 1x1x1. `cellsCovered` lists th
 `onChange` is a callback the menu sets so the viewport and counter refresh after any change.
 
 ## `orientation.ts`: facing
-A block's facing is two names, **forward** and **up**, giving 24 combinations. Turning uses the cross product: `rotateYaw` spins forward around up (key Q), `rotatePitch` spins both around the right side (W), `rotateRoll` spins up around forward (E). (Moved from R / T / Y.) A test checks that repeated rotation reaches exactly 24 distinct valid orientations. `footprint` gives the covered cells along each world axis after rotating.
+A block's facing is two names, **forward** and **up**, giving 24 combinations. Turning uses the cross product: `rotateYaw` spins forward around up, `rotatePitch` spins both around the right side, `rotateRoll` spins up around forward. Keys (like the game, hold Ctrl): A/D turn, W/S tip, Q/E roll; the first key of each pair (A, W, Q) turns three times, which is one turn the other way. (Earlier plain Q / W / E, and before that R / T / Y.) A test checks that repeated rotation reaches exactly 24 distinct valid orientations. `footprint` gives the covered cells along each world axis after rotating.
 
 ## `color.ts`
 Converts between the color picker's hex (`#rrggbb`) and hue / saturation / value. Tests check a round trip. See [[Colors and Paint]].
@@ -48,7 +48,7 @@ Mouse moves are noted but handled **at most once per frame** (`requestAnimationF
 2. **Tools.** Icon buttons with hover tooltips (see below): hammer (Build), trash can (Remove), paint bucket (Paint); then turn, tip and roll arrows. Tooltips are CSS: any element with a `data-tooltip` attribute shows it on hover.
 3. **Paint.** "Use color to repaint", a custom color box plus **the game's 14 default colors** (`defaultPalette.ts`), then "Use skin to repaint" and the **skin grid**. The swatch matching the current paint is ringed.
 4. **Blocks.** Search, category drop-down, the variants checkbox, then the tile grid (it takes all the leftover height).
-5. **Export.** Name, Export, Undo, Clear.
+5. **Export.** Name, Export, Undo. (Clear sits in the tool row, left of Import.)
 
 ## Tooltips (`tooltip.ts`)
 Any element with a `data-tooltip="text"` attribute gets a tooltip. **One** box is drawn on top of the page and moved next to the hovered element, then kept inside the window (nudged left if it would run off the right edge, flipped above if it would run off the bottom). The first version drew the tooltip inside each element with CSS; the side panel clipped it, so tooltips near the panel's right edge slid behind the 3D view. Moving the box out of the panel fixed that. It appears after a 350 ms pause and hides on any click, key or scroll.
@@ -88,7 +88,7 @@ Our own hand-drawn SVGs, not game artwork. They are parsed with `DOMParser` (not
 - The category drop-down shows **the game's own categories in the game's order**, in two groups ("Categories" and "DLC packs"), each with a count for the current grid size. A last entry, "Not in the game's menu", holds the few blocks the game lists nowhere. Empty categories are hidden.
 - Filters the catalog by grid size, category, search text and the "include shape variants" box. Inside a chosen category, blocks follow the game's list order.
 - **Grid size can only change while the ship is empty** (a ship is all Large or all Small).
-- Keyboard: `1` `2` `3` modes, `Q` `W` `E` rotate, `Ctrl+Z` undo, `Esc` deselect. Ignored while typing in a box.
+- Keyboard: `1` `2` `3` modes, `Ctrl` + `A D` `W S` `Q E` rotate the block, `Ctrl+Z` undo, `Esc` deselect. Ignored while typing in a box.
 - Export asks for blocks and a name, then calls `exporter.ts`. If the name is taken it shows a **Replace** button; nothing is overwritten without that press.
 
 ## `exporter.ts`

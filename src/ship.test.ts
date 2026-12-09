@@ -147,6 +147,30 @@ describe("ship", () => {
     expect(ship.undo()).toBe(false);
   });
 
+  it("undo brings back a cleared ship, its grid size and the earlier history", () => {
+    const ship = new Ship();
+    ship.setGridSize("Small");
+    ship.place(block([1, 1, 1], "Small"), [0, 0, 0], DEFAULT_ORIENTATION, DEFAULT_PAINT);
+    ship.place(block([1, 1, 1], "Small"), [1, 0, 0], DEFAULT_ORIENTATION, DEFAULT_PAINT);
+
+    ship.clear();
+    expect(ship.count).toBe(0);
+    ship.setGridSize("Large"); // allowed, because the ship is empty now
+
+    ship.undo(); // the clear
+    expect(ship.count).toBe(2);
+    expect(ship.gridSize).toBe("Small");
+
+    ship.undo(); // the second block, placed before the clear
+    expect(ship.count).toBe(1);
+  });
+
+  it("clearing an empty ship adds nothing to undo", () => {
+    const ship = new Ship();
+    ship.clear();
+    expect(ship.undo()).toBe(false);
+  });
+
   it("only changes grid size while empty", () => {
     const ship = new Ship();
     expect(ship.setGridSize("Small")).toBe(true);

@@ -55,14 +55,14 @@ function directionOf(vector: Vector): DirectionName {
   throw new Error(`not an axis direction: ${vector.join(",")}`);
 }
 
-/** Turn the block left or right: spin the front around the top (key Q). */
+/** Turn the block left or right: spin the front around the top (Ctrl+A / Ctrl+D). */
 export function rotateYaw(orientation: Orientation): Orientation {
   const forward = vectorOf(orientation.forward);
   const up = vectorOf(orientation.up);
   return { forward: directionOf(crossProduct(up, forward)), up: orientation.up };
 }
 
-/** Tip the block forward: spin both front and top around the right side (key W). */
+/** Tip the block forward: spin both front and top around the right side (Ctrl+W / Ctrl+S). */
 export function rotatePitch(orientation: Orientation): Orientation {
   const forward = vectorOf(orientation.forward);
   const up = vectorOf(orientation.up);
@@ -73,7 +73,7 @@ export function rotatePitch(orientation: Orientation): Orientation {
   };
 }
 
-/** Roll the block sideways: spin the top around the front (key E). */
+/** Roll the block sideways: spin the top around the front (Ctrl+Q / Ctrl+E). */
 export function rotateRoll(orientation: Orientation): Orientation {
   const forward = vectorOf(orientation.forward);
   const up = vectorOf(orientation.up);
