@@ -25,7 +25,7 @@ import { ConveyorOverlay } from "./conveyor/overlay";
 import { loadPorts, toWorldPorts, type WorldPort } from "./conveyor/ports";
 import type { Kind } from "./conveyor/roles";
 import { findRoutes, routesThrough } from "./conveyor/routes";
-import { readSmallCarriesAll } from "./conveyor/settings";
+import { readShowBackups, readSmallCarriesAll } from "./conveyor/settings";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { createDimEnvironment } from "./environment";
@@ -101,6 +101,8 @@ export class Viewport {
   private kindsShown = new Set<Kind>();
   /** For mods that let every item through small conveyors. Remembered between runs. */
   private smallCarriesAll = readSmallCarriesAll();
+  /** Also draw the other ways round, faded. Remembered between runs. */
+  private showBackups = readShowBackups();
   /** The block clicked with the Inspect tool, if any. */
   private inspectedBlockId: number | null = null;
   private drawnRevision = -1;
@@ -195,6 +197,12 @@ export class Viewport {
     void this.updateConveyors();
   }
 
+  setShowBackups(show: boolean): void {
+    this.showBackups = show;
+    this.drawnRevision = -1;
+    void this.updateConveyors();
+  }
+
   setSmallCarriesAll(carriesAll: boolean): void {
     this.smallCarriesAll = carriesAll;
     this.drawnRevision = -1;
@@ -246,7 +254,7 @@ export class Viewport {
 
     const ports = perBlock.flat();
     const graph = buildGraph(ports);
-    const options = { smallCarriesAll: this.smallCarriesAll };
+    const options = { smallCarriesAll: this.smallCarriesAll, backups: this.showBackups };
     // An inspected block takes the place of the switches until it is let go.
     const routes =
       inspected !== null

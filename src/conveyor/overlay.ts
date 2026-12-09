@@ -15,6 +15,9 @@ import type { Routes } from "./routes";
 
 /** Line thickness in screen pixels, and the dash pattern in grid cells. */
 const LINE_WIDTH = 3;
+/** Backup lines are thinner and see-through. */
+const BACKUP_WIDTH = 2;
+const BACKUP_OPACITY = 0.6;
 const DASH_SIZE = 0.12;
 const GAP_SIZE = 0.1;
 
@@ -44,20 +47,22 @@ export class ConveyorOverlay {
   showRoutes(routes: Map<Kind, Routes>, blocks: PlacedBlock[], ports: WorldPort[]): void {
     this.clear();
     const shown = [...routes.keys()];
-    for (const [kind, { segments }] of routes) {
+    for (const [kind, { segments, backups }] of routes) {
       const lane = laneOffset(kind, shown);
-      for (const limited of [false, true]) {
-        const points = segments
-          .filter((segment) => segment.limited === limited)
-          .flatMap((segment) => [...segment.from, ...segment.to])
-          .map((value) => value + lane);
-        if (points.length === 0) continue;
-        const geometry = new LineSegmentsGeometry();
-        geometry.setPositions(points);
-        const line = new LineSegments2(geometry, this.lineMaterial(kind, limited));
-        line.computeLineDistances(); // dashes are measured along these
-        line.renderOrder = 10;
-        this.lines.add(line);
+      for (const backup of [true, false]) {
+        for (const limited of [false, true]) {
+          const points = (backup ? (backups ?? []) : segments)
+            .filter((segment) => segment.limited === limited)
+            .flatMap((segment) => [...segment.from, ...segment.to])
+            .map((value) => value + lane);
+          if (points.length === 0) continue;
+          const geometry = new LineSegmentsGeometry();
+          geometry.setPositions(points);
+          const line = new LineSegments2(geometry, this.lineMaterial(kind, limited, backup));
+          line.computeLineDistances(); // dashes are measured along these
+          line.renderOrder = backup ? 9 : 10; // direct lines go over backups
+          this.lines.add(line);
+        }
       }
     }
 
@@ -131,13 +136,14 @@ export class ConveyorOverlay {
     return new THREE.SpriteMaterial({ map: picture, depthTest: false, depthWrite: false, transparent: true });
   }
 
-  private lineMaterial(kind: Kind, dashed: boolean): LineMaterial {
-    const key = `${kind}|${dashed}`;
+  private lineMaterial(kind: Kind, dashed: boolean, backup: boolean): LineMaterial {
+    const key = `${kind}|${dashed}|${backup}`;
     let material = this.lineMaterials.get(key);
     if (!material) {
       material = new LineMaterial({
         color: new THREE.Color(KIND_COLORS[kind]).getHex(),
-        linewidth: LINE_WIDTH,
+        linewidth: backup ? BACKUP_WIDTH : LINE_WIDTH,
+        opacity: backup ? BACKUP_OPACITY : 1,
         dashed,
         dashSize: DASH_SIZE,
         gapSize: GAP_SIZE,

@@ -20,7 +20,7 @@ I started it as a way to learn the Rust coding language, while also building a t
 - Paints blocks with the game's color picker and lets you pick an armor skin, which shows on the blocks in the 3D view, imported ships included.
 - Has an endless floor grid that follows the camera, so large ships never run off the edge.
 - Fades armor and other structure blocks so you can see the working parts inside a hull.
-- Draws conveyor lines for ammo, hydrogen, ice, oxygen, components and ore through the real conveyor ports, flags blocks with no supply, and lets you click a block to see only its lines.
+- Draws conveyor lines for ammo, hydrogen, ice, oxygen, components and ore through the real conveyor ports, shows backup routes as faded lines, flags blocks with no supply, and lets you click a block to see only its lines.
 - Undo and redo.
 - Exports a `.sbc` blueprint straight into the game's local blueprint folder, as either a ship or a station.
 - Imports `.sbc` blueprints. Blocks from mods aren't in the game's block list, so they're skipped.

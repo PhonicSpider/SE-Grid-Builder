@@ -4,6 +4,7 @@
 
 import { footprint, type Vector } from "../orientation";
 import type { PlacedBlock } from "../ship";
+import { loopPorts } from "./backups";
 import { buildGraph, type Edge, type PortGraph } from "./graph";
 import { portPoint } from "./ports";
 import { KINDS, rolesOf, shapeOf, type Kind, type Role } from "./roles";
@@ -18,6 +19,8 @@ export interface Segment {
 
 export interface Routes {
   segments: Segment[];
+  /** Other ways round, drawn faded. Only there when asked for and found. */
+  backups?: Segment[];
   /** Blocks on a line that get a marker (block ids). */
   marked: number[];
   /** Blocks that need this and have no supply connected (block ids). */
@@ -27,6 +30,8 @@ export interface Routes {
 export interface RouteOptions {
   /** For mods that let every item through small conveyors. */
   smallCarriesAll: boolean;
+  /** Also find the other ways round (see backups.ts). */
+  backups?: boolean;
 }
 
 /** How the search first got to a port. */
@@ -186,6 +191,8 @@ function participants(kind: Kind, blocks: PlacedBlock[], portsOf: Map<number, nu
 class Drawing {
   /** Port number to "only small items get this far". */
   private drawn = new Map<number, boolean>();
+  /** The same for ports that are only on another way round. */
+  private spare = new Map<number, boolean>();
   readonly blocks = new Set<number>();
 
   constructor(private graph: PortGraph) {}
@@ -196,19 +203,40 @@ class Drawing {
     this.blocks.add(this.graph.ports[port].blockId);
   }
 
+  /** Adds a port on another way round. A port already on a line stays as it is. */
+  addBackup(port: number, limited: boolean): void {
+    if (this.drawn.has(port)) return;
+    this.spare.set(port, limited);
+    this.blocks.add(this.graph.ports[port].blockId);
+  }
+
   /**
    * Turns the ports into line segments. Each runs from the middle of its block
    * to its face; neighboring blocks' ports meet on the face they share.
    */
   routes(blockById: Map<number, PlacedBlock>, starved: number[]): Routes {
-    const segments: Segment[] = [...this.drawn].map(([port, limited]) => {
+    const segment = ([port, limited]: [number, boolean]): Segment => {
       const block = blockById.get(this.graph.ports[port].blockId)!;
       const size = footprint(block.info.size, block.orientation);
       const center = block.position.map((value, axis) => value + size[axis] / 2) as Vector;
       return { from: center, to: portPoint(this.graph.ports[port]), limited };
-    });
+    };
+    const segments = [...this.drawn].map(segment);
     const marked = [...this.blocks].filter((id) => shapeOf(blockById.get(id)!.info) !== null);
-    return { segments, marked, starved };
+    const routes: Routes = { segments, marked, starved };
+    if (this.spare.size > 0) routes.backups = [...this.spare].map(segment);
+    return routes;
+  }
+}
+
+/**
+ * Adds the other ways round between two groups of blocks. `fromSupplies` is a
+ * search from the supplies: it says what they can reach, and how.
+ */
+function addBackups(drawing: Drawing, graph: PortGraph, fromSupplies: Reached, from: number[], to: number[]): void {
+  for (const port of loopPorts(graph, new Set(from), new Set(to))) {
+    const step = fromSupplies.steps[port];
+    if (step) drawing.addBackup(port, step.limited);
   }
 }
 
@@ -307,6 +335,9 @@ export function findRoutes(kind: Kind, graph: PortGraph, blocks: PlacedBlock[], 
     if (target !== null) drawPath(reached, target);
   }
 
+  // 4. Last, so that anything already on a line is not also a backup.
+  if (options.backups) addBackups(drawing, graph, fromSupplies, supplies, [...supplies, ...users]);
+
   return drawing.routes(blockById, starved);
 }
 
@@ -396,6 +427,10 @@ function ownRoutes(
       if (best === null) continue;
       for (const port of pathTo(reached, best)) drawing.add(port, reached.steps[port]!.limited);
     }
+    if (options.backups) {
+      const others = [...supplies, ...users].filter((other) => other !== block.id);
+      addBackups(drawing, graph, reached, [block.id], others);
+    }
     return drawing.routes(blockById, []);
   }
 
@@ -417,6 +452,10 @@ function ownRoutes(
       drawing.add(port, limited);
       before = port;
     }
+  }
+  if (options.backups) {
+    const starts = supplies.flatMap((id) => portsOf.get(id)!.filter((port) => ports[port].flow !== "in"));
+    addBackups(drawing, graph, search(edges, starts, sizeMatters), supplies, [block.id]);
   }
   return drawing.routes(blockById, !fed && own.length > 0 ? [block.id] : []);
 }

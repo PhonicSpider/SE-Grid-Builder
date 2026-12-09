@@ -2,6 +2,10 @@
 
 Newest version first. One line per change, starting with Added, Adjusted or Fixed.
 
+## ChangeLog V1.1.0
+- Added backup conveyor lines: every other way items could travel is drawn thin and faded, so you can see where you have more than one line of access
+- Added a "Show backup lines" box to turn them off
+
 ## ChangeLog V1.0.5
 - Adjusted block rotation to match the game: hold Ctrl, then A/D turns, W/S tips and Q/E rolls the block
 - Adjusted the tool row: Import moved to the right edge, and the turn, tip and roll buttons were removed

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readSmallCarriesAll, saveSmallCarriesAll } from "./settings";
+import { readShowBackups, readSmallCarriesAll, saveShowBackups, saveSmallCarriesAll } from "./settings";
 
 /** A stand-in for the browser's storage. */
 function memory() {
@@ -20,6 +20,27 @@ const blocked = {
     throw new Error("blocked");
   },
 };
+
+describe("the backup lines setting", () => {
+  it("is on until it has been switched off", () => {
+    expect(readShowBackups(memory())).toBe(true);
+  });
+
+  it("remembers being switched off", () => {
+    const storage = memory();
+
+    saveShowBackups(false, storage);
+
+    expect(readShowBackups(storage)).toBe(false);
+    saveShowBackups(true, storage);
+    expect(readShowBackups(storage)).toBe(true);
+  });
+
+  it("is on, and does not fail, when storage is blocked", () => {
+    expect(() => saveShowBackups(false, blocked)).not.toThrow();
+    expect(readShowBackups(blocked)).toBe(true);
+  });
+});
 
 describe("the small conveyor setting", () => {
   it("is off until it has been switched on", () => {

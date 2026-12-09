@@ -14,6 +14,8 @@ Colored lines over the ship showing what can move where. Switches are in the top
 | Hollow circle | connector |
 | Dot | anything else that uses something (thruster, engine, vent, welder) |
 
+A thin faded line is a backup: another way the same items could travel. A stretch with only a thick line has no way round. "Show backup lines" switches them off.
+
 A red ring means the block needs that thing and nothing connected can supply it. A dashed line means only small items get that far.
 
 Each marker sits on its own line, so it stays there however the camera is turned. A block with several markers steps them outward from its middle. Looking straight down a line they cover each other.
@@ -35,7 +37,8 @@ The point sits on a face of the block. Large grid cells are 2.5 m and small grid
 2. `graph.ts` connects two ports when they face each other across neighboring cells. Ports inside one block are all connected, except that a sorter only passes things from in to out.
 3. `roles.ts` says which block types supply and use each kind. This table is the app's own judgement, not read from the game.
 4. `routes.ts` finds short paths from supplies to users. Tube that leads nowhere gets no line.
-5. `layout.ts` and `overlay.ts` draw them.
+5. `backups.ts` finds the other ways round: connections on a route that visits no block twice (a "biconnected component"). Dead ends and loops hanging off by one block do not count.
+6. `layout.ts` and `overlay.ts` draw them.
 
 ## Checked in game
 
@@ -47,6 +50,7 @@ The point sits on a face of the block. Large grid cells are 2.5 m and small grid
 ## Not handled
 
 - Rotors, pistons, hinges and connectors to another grid.
+- Backup lines: nothing is simulated as destroyed. Not yet checked against a ship in game.
 - Sorter filters: a sorter passes every kind in its one direction.
 - Sizes of single items: the small-port rule covers all of ammo and all of components.
 - Mods are not detected; use the "Small conveyors carry everything" box.

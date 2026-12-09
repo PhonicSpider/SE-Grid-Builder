@@ -379,3 +379,132 @@ describe("routesThrough", () => {
     expect(segments).toContainEqual({ from: [2.5, 0.5, 0.5], to: [2, 0.5, 0.5], limited: true });
   });
 });
+
+describe("backup lines", () => {
+  const options = { smallCarriesAll: false, backups: true };
+  const all = (ship: TestShip, kind: Kind = "hydrogen") =>
+    findRoutes(kind, buildGraph(ship.ports), ship.blocks, options);
+  const inspect = (ship: TestShip, blockId: number) =>
+    routesThrough(blockId, buildGraph(ship.ports), ship.blocks, options).get("hydrogen")!;
+  /** The cells that have a faded backup line in them. */
+  const backupCells = (routes: Routes) => cellsDrawn({ ...routes, segments: routes.backups ?? [] });
+
+  const TOP = ["0,1,0", "1,1,0", "2,1,0"];
+
+  /** A generator feeding a thruster straight along the bottom, with a longer way over the top. */
+  function loop() {
+    const ship = new TestShip();
+    const supply = generator(ship, [0, 0, 0], EAST, UP);
+    ship.tube([1, 0, 0], WEST, EAST);
+    const user = thruster(ship, [2, 0, 0], WEST, UP);
+    ship.tube([0, 1, 0], DOWN, EAST);
+    ship.tube([1, 1, 0], WEST, EAST);
+    ship.tube([2, 1, 0], WEST, DOWN);
+    return { ship, supply, user };
+  }
+
+  it("shows the second way round, and leaves the direct line as it was", () => {
+    const routes = all(loop().ship);
+
+    expect(cellsDrawn(routes)).toEqual(["0,0,0", "1,0,0", "2,0,0"]);
+    // The supply and user blocks have backup pieces too: the ones going up.
+    expect(backupCells(routes)).toEqual(["0,0,0", ...TOP.slice(0, 1), "1,1,0", "2,0,0", "2,1,0"].sort());
+    expect(routes.backups).toHaveLength(8);
+  });
+
+  it("gives no backups unless asked", () => {
+    expect(loop().ship.routes("hydrogen").backups).toBeUndefined();
+  });
+
+  it("does not count a dead end", () => {
+    const ship = new TestShip();
+    generator(ship, [0, 0, 0], EAST);
+    ship.tube([1, 0, 0], WEST, EAST, UP);
+    ship.tube([1, 1, 0], DOWN, UP);
+    thruster(ship, [2, 0, 0], WEST);
+
+    expect(all(ship).backups ?? []).toEqual([]);
+  });
+
+  it("does not count a loop hanging off the line by one block", () => {
+    const ship = new TestShip();
+    generator(ship, [0, 0, 0], EAST);
+    ship.tube([1, 0, 0], WEST, EAST, UP, SOUTH);
+    thruster(ship, [2, 0, 0], WEST);
+    // A square of tube that starts and ends at the junction.
+    ship.tube([1, 1, 0], DOWN, SOUTH);
+    ship.tube([1, 1, 1], NORTH, DOWN);
+    ship.tube([1, 0, 1], UP, NORTH);
+
+    expect(all(ship).backups ?? []).toEqual([]);
+  });
+
+  it("does not count a way round through a sorter that points the wrong way", () => {
+    const ship = new TestShip();
+    generator(ship, [0, 0, 0], EAST);
+    ship.tube([1, 0, 0], WEST, EAST, UP);
+    ship.tube([2, 0, 0], WEST, EAST, UP);
+    thruster(ship, [3, 0, 0], WEST);
+    // Over the top, but the sorter only lets things travel back toward the supply.
+    ship.add("ConveyorSorter", [1, 1, 0], [
+      { face: DOWN, flow: "out" },
+      { face: EAST, flow: "in" },
+    ]);
+    ship.tube([2, 1, 0], WEST, DOWN);
+
+    expect(all(ship).backups ?? []).toEqual([]);
+  });
+
+  it("counts a way round through a sorter that points the right way", () => {
+    const ship = new TestShip();
+    generator(ship, [0, 0, 0], EAST);
+    ship.tube([1, 0, 0], WEST, EAST, UP);
+    ship.tube([2, 0, 0], WEST, EAST, UP);
+    thruster(ship, [3, 0, 0], WEST);
+    const sorter = ship.add("ConveyorSorter", [1, 1, 0], [
+      { face: DOWN, flow: "in" },
+      { face: EAST, flow: "out" },
+    ]);
+    ship.tube([2, 1, 0], WEST, DOWN);
+
+    const routes = all(ship);
+
+    expect(backupCells(routes)).toContain("2,1,0");
+    expect(routes.marked).toContain(sorter); // so its arrow shows which way
+  });
+
+  it("dashes a backup that only small items can use", () => {
+    const ship = new TestShip();
+    cargo(ship, [0, 0, 0], EAST, { face: UP, small: true });
+    turret(ship, [1, 0, 0], WEST, { face: UP, small: true });
+    ship.tube([0, 1, 0], { face: DOWN, small: true }, { face: EAST, small: true });
+    ship.tube([1, 1, 0], { face: WEST, small: true }, { face: DOWN, small: true });
+
+    const backups = all(ship, "ammo").backups!;
+
+    const upper = backups.filter((segment) => segment.from[1] === 1.5);
+    expect(upper).toHaveLength(4);
+    expect(upper.every((segment) => segment.limited)).toBe(true);
+  });
+
+  it("shows the second way to an inspected user", () => {
+    const { ship, user } = loop();
+
+    expect(backupCells(inspect(ship, user))).toContain("1,1,0");
+  });
+
+  it("shows the second way from an inspected supply", () => {
+    const { ship, supply } = loop();
+
+    expect(backupCells(inspect(ship, supply))).toContain("1,1,0");
+  });
+
+  it("leaves another user's loop out when one user is inspected", () => {
+    const { ship } = loop();
+    // A second thruster on a stub off the supply, with no way round to it.
+    ship.ports.push({ blockId: 1, cell: [0, 0, 0], face: WEST, small: false, flow: "both" });
+    const lone = thruster(ship, [-1, 0, 0], EAST);
+
+    expect(inspect(ship, lone).backups ?? []).toEqual([]);
+  });
+});

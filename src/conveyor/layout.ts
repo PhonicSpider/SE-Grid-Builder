@@ -3,7 +3,7 @@
 
 import type { Vector } from "../orientation";
 import { KINDS, type Kind } from "./roles";
-import type { Routes } from "./routes";
+import type { Routes, Segment } from "./routes";
 
 export const KIND_COLORS: Record<Kind, string> = {
   ammo: "#ff5a4d",
@@ -46,6 +46,17 @@ export interface Marker {
   crowded: boolean;
 }
 
+/** For each point that lines start at: the direction and length of the longest one. */
+function longestFromEach(segments: Segment[]): Map<string, Vector> {
+  const longest = new Map<string, Vector>();
+  for (const { from, to } of segments) {
+    const along = to.map((value, axis) => value - from[axis]) as Vector;
+    const best = longest.get(from.join(","));
+    if (!best || Math.hypot(...along) > Math.hypot(...best)) longest.set(from.join(","), along);
+  }
+  return longest;
+}
+
 /**
  * One marker per block per kind. Each sits ON its own kind's line, in that
  * line's lane, so it stays there however the camera is turned. A block's
@@ -62,13 +73,10 @@ export function markersFor(routes: Map<Kind, Routes>, centers: Map<number, Vecto
     if (!found) continue;
 
     // Every piece of line starts at a block's middle. Keep the longest from
-    // each, as the direction and length from the middle to its end.
-    const longest = new Map<string, Vector>();
-    for (const { from, to } of found.segments) {
-      const along = to.map((value, axis) => value - from[axis]) as Vector;
-      const best = longest.get(from.join(","));
-      if (!best || Math.hypot(...along) > Math.hypot(...best)) longest.set(from.join(","), along);
-    }
+    // each, as the direction and length from the middle to its end. A block
+    // that is only on a backup line uses that instead.
+    const longest = longestFromEach(found.backups ?? []);
+    for (const [start, along] of longestFromEach(found.segments)) longest.set(start, along);
 
     const starved = new Set(found.starved);
     for (const blockId of new Set([...found.marked, ...found.starved])) {

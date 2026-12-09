@@ -13,7 +13,7 @@ import type { BlockInfo, Se1Catalog } from "./catalog";
 import { hexToPaint, paintToHex } from "./color";
 import { KIND_COLORS } from "./conveyor/layout";
 import { KINDS } from "./conveyor/roles";
-import { readSmallCarriesAll, saveSmallCarriesAll } from "./conveyor/settings";
+import { readShowBackups, readSmallCarriesAll, saveShowBackups, saveSmallCarriesAll } from "./conveyor/settings";
 import { DEFAULT_PALETTE } from "./defaultPalette";
 import type { EditMode, EditorState } from "./editorState";
 import { exportSe1Blueprint } from "./exporter";
@@ -112,6 +112,12 @@ export function setUpInterface(catalog: Se1Catalog, ship: Ship, state: EditorSta
     row.append(box, swatch, kind[0].toUpperCase() + kind.slice(1));
     kindRows.append(row);
   }
+  const showBackupsBox = requireElement<HTMLInputElement>("show-backups");
+  showBackupsBox.checked = readShowBackups();
+  showBackupsBox.addEventListener("change", () => {
+    saveShowBackups(showBackupsBox.checked);
+    viewport.setShowBackups(showBackupsBox.checked);
+  });
   const smallCarriesAllBox = requireElement<HTMLInputElement>("small-carries-all");
   smallCarriesAllBox.checked = readSmallCarriesAll();
   smallCarriesAllBox.addEventListener("change", () => {

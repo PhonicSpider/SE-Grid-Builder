@@ -62,6 +62,20 @@ describe("markersFor", () => {
     ]);
   });
 
+  it("puts the marker of a block that is only on a backup along that backup", () => {
+    const backupOnly: Routes = { segments: [], backups: lines(EAST).segments, marked: [7], starved: [] };
+    const all = new Map<Kind, Routes>([
+      ["ammo", lines(EAST)],
+      ["ore", backupOnly],
+    ]);
+
+    const ore = markersFor(all, centers).find((marker) => marker.kind === "ore")!;
+
+    // On the line (stepped along it), not stacked above the block like a lineless warning.
+    expect(ore.position[0]).toBeGreaterThan(0.7);
+    expect(ore.position[1]).toBeCloseTo(0.5 + laneOffset("ore", ["ammo", "ore"]));
+  });
+
   it("puts every marker on its own kind's line, so it stays there from any angle", () => {
     const all = new Map<Kind, Routes>([
       ["ore", lines(WEST)],
